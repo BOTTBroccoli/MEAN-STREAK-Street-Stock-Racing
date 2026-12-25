@@ -3,9 +3,15 @@
 <title>MEAN STREAK: Street Stock Racing</title>
 <meta name="claude:search" content="MEAN STREAK: Street Stock Racing is a retro 3D short-track stock car racing game with late-1990s console visuals. Drive practice, qualifying and races against AI, paint your car in the garage, or join an online room with friends.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- opened from an iPhone Home Screen icon, run with no browser bars -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mean Streak">
 <style>
 :root{--u:min(1cqw,1.3333cqh);box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none}
+@media(display-mode:standalone){html{height:100vh}}
 body{display:grid;place-items:center;container-type:size;font-family:"Arial Narrow",Arial,sans-serif;color:#fff}
 #stage{position:relative;width:min(100cqw,133.33cqh);aspect-ratio:4/3;container-type:size}
 #stage.wide{width:100cqw;height:100cqh;aspect-ratio:auto}
@@ -1377,7 +1383,7 @@ function closeSettings(){waiting=null;drawBinds();$('settings').style.display='n
 // fullscreen needs a click or key press, so it isn't saved between visits
 let wantFs=false;
 $('full').onclick=()=>{wantFs=!fsNow();const root=document.documentElement,go=fsNow()?document.exitFullscreen||document.webkitExitFullscreen:root.requestFullscreen||root.webkitRequestFullscreen,
-  no=()=>{$('fullNote').textContent='Fullscreen is blocked here. Try your browser\'s own fullscreen (F11, or Ctrl+Cmd+F on a Mac).'};
+  no=()=>{$('fullNote').textContent=typeof navigator!=='undefined'&&/iPhone|iPod/.test(navigator.userAgent)?(navigator.standalone?'You are already in full screen.':'iPhone does not allow this button. In Safari tap Share, then Add to Home Screen, and open the game from that icon.'):'Fullscreen is blocked here. Try your browser\'s own fullscreen (F11, or Ctrl+Cmd+F on a Mac).'};
   $('fullNote').textContent='';if(!go)return no();try{const q=go.call(fsNow()?document:root);if(q&&q.catch)q.catch(no)}catch(e){no()}};
 const fsChanged=()=>{sizeView();$('full').textContent=fsNow()?'On':'Off';if(!fsNow()&&started&&!paused&&!settingsOpen())pause(true)}; // Esc leaves fullscreen: pause too
 document.addEventListener&&(document.addEventListener('fullscreenchange',fsChanged),document.addEventListener('webkitfullscreenchange',fsChanged));
