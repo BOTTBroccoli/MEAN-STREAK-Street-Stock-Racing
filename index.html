@@ -11,7 +11,8 @@
 <style>
 :root{--u:min(1cqw,1.3333cqh);box-sizing:border-box;padding:env(safe-area-inset-top,0) var(--side,0px) env(safe-area-inset-bottom,0)}
 /* phones held sideways: black bars so the camera cutout never covers the game */
-@media(orientation:landscape) and (min-aspect-ratio:9/5){:root.phone{--side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px),44px)}}
+@media(orientation:landscape) and (min-aspect-ratio:9/5){:root.phone{--side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px),44px);padding-bottom:0} /* the picture runs to the bottom edge, under the home bar */
+  :root.phone #msg{padding-bottom:calc(4*var(--u) + env(safe-area-inset-bottom,0px))}}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none}
 @media(display-mode:standalone){html{height:100vh}}
 body{display:grid;place-items:center;container-type:size;font-family:"Arial Narrow",Arial,sans-serif;color:#fff}
@@ -44,6 +45,8 @@ b{color:#ffd21f}
 #pad{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0);z-index:40;display:none;justify-content:space-between;align-items:flex-end;padding:12px calc(12px + max(var(--side,0px),env(safe-area-inset-right,0px))) 12px calc(12px + max(var(--side,0px),env(safe-area-inset-left,0px)));pointer-events:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #pad>div{display:flex;gap:10px}
 #pad button{width:clamp(56px,19vmin,104px);height:clamp(56px,19vmin,104px);border-radius:14px;font:bold clamp(14px,4.5vmin,24px) Arial,sans-serif;color:#fff;background:#0006;border:2px solid #fffa;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
+#pad>div.pedals{display:grid;grid-template-columns:auto auto}
+#pad button[data-shift]{height:clamp(44px,13vmin,72px);font-size:clamp(12px,3.6vmin,18px)}
 #pad button.on{background:#b3161bcc;border-color:#ffd21f}
 #tPause{display:none;position:absolute;right:2%;top:40%;z-index:40;width:44px;height:44px;border-radius:10px;font:bold 16px Arial,sans-serif;color:#fff;background:#0006;border:2px solid #fffa;touch-action:none}
 #tires{left:4%;bottom:6%;display:grid;grid-template-columns:auto auto;gap:0 calc(2*var(--u));font-size:calc(2.7*var(--u))}
@@ -101,7 +104,7 @@ b{color:#ffd21f}
 <div id="setupTab" hidden>
 <span>Steering ratio</span><div class="row" id="ratios"></div>
 <div id="ratioTip">Lower = Faster turn-in / Higher = Smoother &amp; saves RF tire</div>
-<label>Brake bias <span id="biasNum"></span><input type="range" id="bias" min="52" max="62" step="0.5"></label>
+<label>Brake bias <span id="biasNum"></span><input type="range" id="bias" min="50" max="56" step="0.5"></label>
 <div class="tip">Lower = Rear helps rotate, too low spins / Higher = Stable, too high pushes</div>
 <label>Steering offset <span id="offNum"></span><input type="range" id="off" min="-15" max="15" step="1" aria-label="Steering offset, left to right"></label>
 <div class="tip">Centers your wheel. A few degrees right cancels the pull to the left</div>
@@ -118,8 +121,8 @@ b{color:#ffd21f}
 <h2>Race weekend</h2><label>Start at<select id="session"><option value="practice">Practice (full weekend)</option><option value="qualifying">Qualifying</option><option value="race">Race only</option></select></label>
 <label>Practice length<select id="mins"><option value="3">3 minutes</option><option value="5">5 minutes</option></select></label>
 <label>Race length<select id="laps"><option value="5">5 laps</option><option value="10">10 laps</option><option value="25">25 laps</option><option value="40">40 laps</option></select></label>
-<h2>Driving</h2><label>Shifting<button id="shifting">Automatic</button></label>
-<label>Auto pit (drives and parks for you)<button id="autoPit">Off</button></label>
+<h2>Driving</h2><label>Pit limiter (holds 35 mph on pit road)<button id="limOpt">Off</button></label>
+<label>Shifting<button id="shifting">Automatic</button></label>
 <h2>Graphics</h2><label>Resolution<select id="res"><option value="320">PS1 sharp (480×360, fills screen)</option><option value="360">PS1 (560×420, smoothed)</option><option value="640">Retro (640×480)</option><option value="960">High (960×720)</option><option value="native">Native screen</option></select></label>
 <label>PS1 wobble<button id="wobble">Off</button></label>
 <label>FPS counter<button id="fpsBtn">On</button></label>
@@ -135,7 +138,7 @@ b{color:#ffd21f}
 <p><button id="defaults">Restore default controls</button></p>
 <p><button id="done">Done</button></p></div>
 </div>
-<div id="pad"><div><button data-k="a" aria-label="Steer left">◀</button><button data-k="d" aria-label="Steer right">▶</button></div><div><button data-k="s">BRAKE</button><button data-k="w">GAS</button></div></div>
+<div id="pad"><div><button data-k="a" aria-label="Steer left">◀</button><button data-k="d" aria-label="Steer right">▶</button></div><div class="pedals"><button data-shift="-1" aria-label="Shift down">▼ GEAR</button><button data-shift="1" aria-label="Shift up">▲ GEAR</button><button data-k="s">BRAKE</button><button data-k="w">GAS</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),T=THREE,PI=Math.PI;
@@ -641,7 +644,6 @@ const onPit=(x,z)=>z>=37.5&&z<=R-12&&Math.abs(x)<=52+(z-38)*14/9;
     box(.12,1.2,.12,stone,x,1,36.3);box(1.6,1,.9,c,x+3,.55,35.2);
     for(let k=0;k<3;k++){const t=new T.Mesh(new T.CylinderGeometry(.42,.42,.3,10),dark);t.position.set(x-3,.2+k*.31,35.3);scene.add(t)}
     for(const dx of[-1.2,.9]){box(.45,.8,.3,dark,x+dx,.4,35.4);box(.65,.7,.4,c,x+dx,1.15,35.4);box(.36,.36,.36,skin,x+dx,1.7,35.4)}});
-  box(.6,.02,4.4,glow(0xe01010),H,.06,R-10.8); // red line across the apron: auto pit hands the car back here
   box(.6,.02,4.4,glow(0xe01010),-H,.06,R-10.8); // and the matching one where it takes over on the way in
   box(104,.9,.5,stone,0,.45,36.4);paint(104,.5,yellow,0,37.6);
   for(const[x,text]of[[-57,'PIT ROAD 35'],[57,'PIT EXIT']]){box(.3,4,.3,stone,x,2,36);
@@ -651,7 +653,7 @@ const onPit=(x,z)=>z>=37.5&&z<=R-12&&Math.abs(x)<=52+(z-38)*14/9;
 
 const LIMIT=35,TOL=.5,STALL=-6,TANK=22;
 const choice={tires:4,repair:'fast'},wear=[0,0,0,0];
-let leftPit=false,inPit=false,stopped=false,sped=false,blend=false,service=null,serviced=false,warned=false,eoll=false,dq=false,fuel=8,damage=0,fastLeft=1,pitch=0,zdmg={front:0,rear:0,left:0,right:0},bend={rf:0},pens=[],note2='',noteT=0,caution={on:false};
+let inPit=false,stopped=false,sped=false,blend=false,service=null,serviced=false,warned=false,eoll=false,dq=false,fuel=8,damage=0,fastLeft=1,pitch=0,zdmg={front:0,rear:0,left:0,right:0},bend={rf:0},pens=[],note2='',noteT=0,caution={on:false};
 const pace={s:0,d:0,v:17,tot:0,pd:0,m:new T.Group()};
 {makeCar(pace.m,0xf4f4f4,0,0,'00');for(const x of[1.45,-1.45])for(const z of[.93,-.93])wheel(x,z,pace.m);pace.bar=box(.5,.22,1.3,glow(0xffaa00),-.45,1.6,0,pace.m);pace.m.visible=false;scene.add(pace.m)}
 // painted lines: commitment and entry, exit, and the blend line round turns 1 and 2
@@ -663,7 +665,7 @@ for(const z of[-2,2])box(11.6,.08,.3,stallMark,0,.1,z,stall);for(const x of[-5.8
 box(.1,3,.1,stallMark,0,1.5,-2.6,stall);{const disc=new T.Mesh(new T.CylinderGeometry(.7,.7,.12,12),stallMark);disc.rotation.x=PI/2;disc.position.set(0,3.4,-2.6);stall.add(disc)}
 function say(text){note2=text;noteT=5;const v=level('spotter')*level('master');
   if(v)try{const u=new SpeechSynthesisUtterance(text);u.volume=Math.min(1,v);u.rate=1.15;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
-function resetPit(){resetInc();auto=null;leftPit=inPit=stopped=sped=blend=serviced=warned=eoll=dq=false;service=null;fuel=8;repairAll();fastLeft=1;pens=[];noteT=0;wear.fill(0);caution={on:false};pace.m.visible=false}
+function resetPit(){resetInc();inPit=stopped=sped=blend=serviced=warned=eoll=dq=false;service=null;fuel=8;repairAll();fastLeft=1;pens=[];noteT=0;wear.fill(0);caution={on:false};pace.m.visible=false}
 const power=()=>(fuel>0?1:.25)*(1-.07*zdmg.front-.02*zdmg.rear-.09*bend.rf); // bent bodywork costs speed
 const leadTot=()=>Math.max(tot,...ai.map(c=>c.tot));
 const pitOpen=()=>!caution.on||caution.gathered&&(leadTot()-tot<LEN||pace.tot-caution.from>LEN);
@@ -679,7 +681,6 @@ function blackFlag(type,why){
   say("You've got a black flag for "+why+'. Serve a '+{drive:'drive-through',go:'stop and go',hold:'15 second stop and hold'}[type]+' within 3 laps.');
 }
 function speeding(mph){
-  if(auto)return;
   const type=mph>LIMIT+10?'hold':'drive';
   if(!sped){sped=true;blackFlag(type,'speeding on pit road')}
   else if(type==='hold'){const p=pens[pens.length-1];if(p&&p.type==='drive'){p.type='hold';say('Over by more than 10. That is now a 15 second stop and hold.')}}
@@ -693,7 +694,7 @@ function onLap(){
 }
 function finishService(){
   if(service.kind==='penalty'){pens.shift();say('Penalty served. Go.')}
-  else{for(const i of service.tires===4?[0,1,2,3]:service.tires===2?[1,3]:[]){temp[i]=140;wear[i]=0}
+  else{for(const i of service.tires===4?[0,1,2,3]:service.tires===2?[1,3]:[]){temp[i]=110;wear[i]=0}
     fuel=TANK;if(service.repair)repairAll();say('Go, go, go!')}
   service=null;serviced=true;
 }
@@ -716,9 +717,6 @@ function pitStep(dt){
     if(!pitOpen()){eoll=true;say('Pit road is closed. You will restart at the end of the longest line.')}
     else say(mph>LIMIT+TOL?'Watch your speed on entry.':'Box, box, box.')}
   if(inPit&&zone){if(mph>LIMIT+TOL)speeding(mph);if(mph<.5)stopped=true}
-  // the limiter lets go by itself once you have driven out of pit road
-  if(inPit&&!zone)leftPit=true;if(zone)leftPit=false;
-  if(leftPit&&(x>58||z>47.5)){pit=false;leftPit=false}
   if(inPit&&!zone){inPit=false;
     if(x>58){blend=true;const p=pens[0];if(p&&p.type==='drive'&&!stopped&&!sped){pens.shift();say('Drive-through served.')}}}
   // stay under the blend line until the back straight
@@ -752,50 +750,15 @@ const keyFor=a=>keyName(opt.keys[a][0]);
 function pitHud(){
   const p=pens[0],flag=dq?'DISQUALIFIED':p?'BLACK FLAG: '+{drive:'drive-through',go:'stop and go',hold:'15s stop and hold'}[p.type]+' ('+p.laps+' laps)':caution.on?'CAUTION: pits '+(pitOpen()?'open':'closed'):'';
   const text=[phaseText(),flag,noteT>0?note2:''].filter(Boolean).join('<br>'),f=$('flag');f.style.display=text?'block':'none';f.innerHTML=text;
-  const b=$('pitbox');b.style.display=inPit||service||auto||caution.on?'block':'none';
-  b.innerHTML=(auto?'AUTO PIT<br>':'')+(service?(service.kind==='penalty'?'HOLD ':'SERVICE ')+Math.max(0,service.left).toFixed(1)+'s<br>':'')+'Tires ['+keyFor('tires')+'] '+(choice.tires||'none')+' &nbsp; Repair ['+keyFor('repair')+'] '+choice.repair+' ('+fastLeft+' fast left)';
+  const b=$('pitbox');b.style.display=inPit||service||caution.on?'block':'none';
+  b.innerHTML=(service?(service.kind==='penalty'?'HOLD ':'SERVICE ')+Math.max(0,service.left).toFixed(1)+'s<br>':'')+'Tires ['+keyFor('tires')+'] '+(choice.tires||'none')+' &nbsp; Repair ['+keyFor('repair')+'] '+choice.repair+' ('+fastLeft+' fast left)';
   stallMark.color.set(service||inMyStall()&&Math.abs(vel)<.23?0x22ee44:0xff2a2a);
   if(pace.m.visible){const g=frame(pace.s);settle(pace.m,pace.s,pace.d,Math.atan2(g.nx,g.nz))}
 }
 
-// ---- auto pit: steers, brakes, parks, then hands the car back on the back straight ----
-let auto=null;
-// hand the car back; safe to call when nothing is engaged
-function release(){if(!auto)return;auto=null;gear=2;v=r=axF=latF=steer=thr=brk=0}
-function tryAuto(){
-  const{s,d}=locate(x,z),u=wrap(s),f=frame(s),forward=Math.cos(h-Math.atan2(f.nx,f.nz));
-  // engages only once you are on the apron at the pit entrance (the red line where turn 4 ends), or already on pit road short of your stall
-  const entering=u>=-H&&u<-50&&d<-8&&d>-23,onRoad=inPit&&u<STALL-14;
-  if((entering||onRoad)&&pitOpen()&&vel>3&&forward>.7){auto={phase:pens[0]&&pens[0].type==='drive'?'through':'in',v:vel};say('Auto pit engaged.')}
-}
-function autoStep(dt){
-  let{s,d}=locate(x,z);const u=wrap(s),a=auto;
-  if(a.phase==='wait'){a.v=0;if(serviced&&!service)a.phase='out'}
-  else{
-    let target=15;
-    if(a.phase==='in')target=Math.min(15,Math.sqrt(10*Math.max(0,STALL-u))+.4);
-    a.v=target<a.v?Math.max(target,a.v-20*dt):Math.min(target,a.v+4*dt);
-    let line=-10;
-    if(u>-H&&u<=52)line=a.phase==='in'&&u>STALL-22?39.7-R:-16.5;
-    const move=Math.max(-8*dt,Math.min(8*dt,line-d)),ds=a.v*dt;
-    d+=move;s=(s+ds*(Math.abs(u)>H?R/(R+d):1)+LEN)%LEN;
-    if(a.phase==='in'&&wrap(s)>=STALL-.15){s=STALL<0?LEN+STALL:STALL;d=39.7-R;a.v=0;a.phase='wait'}
-    const f=frame(s);x=f.x+f.nx*d;z=f.z+f.nz*d;h=Math.atan2(f.nx,f.nz)-(a.v>1?Math.atan2(move,ds||1):0);
-  }
-  vel=a.v;v=r=axF=latF=0;thr=a.v?.25:0;steer=0;gear=1;rpm=Math.max(IDLE,Math.min(REDLINE,rpmAt(1)));
-  lapT+=dt;traffic(dt);
-  const at=locate(x,z).s;
-  if(at>LEN*.4&&at<LEN*.6)half=true;
-  if(half&&prevS>LEN-40&&at<40){last=lapT;if(!(session==='qualifying'&&lapDirty))best=best?Math.min(best,last):last;lap++;lapT=0;half=false;onLap()}
-  prevS=at;pitStep(dt);
-  // hand back as soon as the car is off pit road and up on the apron, with the limiter off
-  const q=locate(x,z);
-  if(auto&&auto.phase!=='in'&&auto.phase!=='wait'&&wrap(q.s)>=H&&wrap(q.s)<H+40){const f=frame(q.s);h=Math.atan2(f.nx,f.nz);release();pit=false;say('You have the car. Stay low until the back straight.')}
-}
-
 function live(){return ai.filter(c=>!c.out)}
 // ---- incident points: no-fault, one total per car, escalating inside a 3 second window ----
-const MASS=1542,HEAVY_CONTACT_THRESHOLD=3500,HEAVY_WALL=9000,MAX_INCIDENTS=17,CHAIN=3; // impulses in N·s
+const MASS=1520,HEAVY_CONTACT_THRESHOLD=3500,HEAVY_WALL=9000,MAX_INCIDENTS=17,CHAIN=3; // impulses in N·s
 const NAMES={1:'Off Track (1x)',2:'Loss of Control (2x)',4:'Contact (4x)'};
 const mine={inc:0,chain:0,sev:0};
 let session='race',raceLaps=10,spinArmed=true,offArmed=true,lapDirty=false,banner='',bannerT=0,dqOut=false,checkered=false,flagT=0,endT=0,result=null,finishers=[];
@@ -831,7 +794,7 @@ function contact(a,b,closing){
 }
 function disqualify(car){
   if(car!==mine){car.out=true;car.m.visible=false;return}
-  dq=dqOut=true;auto=null;service=null;pens=[];inPit=blend=false;x=STALL;z=39.7;h=0;vel=v=r=0;camPos=null;endT=4;
+  dq=dqOut=true;service=null;pens=[];inPit=blend=false;x=STALL;z=39.7;h=0;vel=v=r=0;camPos=null;endT=4;
   say('Disqualified. You reached '+MAX_INCIDENTS+' incident points.');
 }
 const lapsDone=t=>Math.max(0,Math.floor(t/LEN));
@@ -839,7 +802,7 @@ function incStep(dt){
   mine.chain-=dt;for(const c of ai)c.chain-=dt;bannerT-=dt;
   if(result)return;
   if(dqOut){endT-=dt;if(endT<=0)showResults();return}
-  if(!auto&&!service){
+  if(!service){
     const all4=corners().every(([px,pz])=>locate(px,pz).d<-13&&!onPit(px,pz));
     if(all4&&offArmed){offArmed=false;incident(mine,1)}else if(!all4)offArmed=true;
     const f=frame(locate(x,z).s),off=h-Math.atan2(f.nx,f.nz),yaw=Math.abs(Math.atan2(Math.sin(off),Math.cos(off)));
@@ -886,17 +849,12 @@ for(const u of[ZONE,0]){const o=box(.45,.02,16,glow(u?0xff7a00:0xffffff),u,heigh
 const stallX=c=>{const i=ai.indexOf(c);return-42+12*(i<3?i:i+1)};
 function place(c,s,d){c.s=(s%LEN+LEN)%LEN;c.d=d;c.v=0;c.dd=0;c.pd=0}
 function parkPlayer(){
-  x=STALL;z=39.7;h=0;vel=v=r=axF=latF=steer=thr=brk=0;gear=1;pit=true;inPit=serviced=true;blend=false;service=null;auto=null;camPos=null;before=null;
+  x=STALL;z=39.7;h=0;vel=v=r=axF=latF=steer=thr=brk=0;gear=1;inPit=serviced=true;blend=false;service=null;camPos=null;before=null;
   prevS=(STALL+LEN)%LEN;half=false;lapT=0;tot=STALL;
 }
 function parkOnline(){parkPlayer();x=-42+12*slot;prevS=(x+LEN)%LEN;tot=x}
 function toPits(){if(session==='online'){parkOnline();say('Towed to your pit box.');return}parkPlayer();say('Towed to your pit box.')}
-function aiLap(pc){ // one flying lap using the same speeds the AI race at
-  let s=0,v=30,t=0,lapT0=0,dist=0;
-  while(dist<LEN*2){const turn=bank(s+22)>.2,goal=(turn?32:41)+pc;v+=Math.max(-9,Math.min(3.2,goal-v))*.05;const ds=v*.05*(Math.abs(frame(s).nx)>.001?R/(R+(turn?-4.5:2.5)):1);s=(s+ds)%LEN;dist+=ds;t+=.05;if(dist<LEN)lapT0=t}
-  return t-lapT0;
-}
-const qualTimes=()=>ai.map(c=>({car:c,num:+c.num,time:aiLap(c.pace)+Math.random()*.5-.25}));
+const qualTimes=()=>ai.map(c=>({car:c,num:+c.num,time:aiLap(c.skill)+Math.random()*.2-.1}));
 function sortGrid(entries){return entries.sort((a,b)=>(a.time||1e9)-(b.time||1e9)||a.num-b.num)}
 function setupSession(){
   raceState='green';practLeft=+opt.mins*60;clock=0;jumped=white=false;passT=laneT=0;qual=null;
@@ -918,7 +876,7 @@ function setupSession(){
     order.forEach((c,p)=>{
       const s=-12-Math.floor(p/2)*8,d=p%2?OUTSIDE:INSIDE;
       Object.assign(c,{row:Math.floor(p/2),lane:d,ahead:p>1?order[p-2]:pace,partner:p%2?order[p-1]:null,isPole:p===0});
-      if(c===mine){const f=frame(s);x=f.x+f.nx*d;z=f.z+f.nz*d;h=Math.atan2(f.nx,f.nz);vel=v=r=0;pit=false;tot=s-LEN;prevS=(s+LEN)%LEN;half=false;camPos=null}
+      if(c===mine){const f=frame(s);x=f.x+f.nx*d;z=f.z+f.nz*d;h=Math.atan2(f.nx,f.nz);vel=v=r=0;tot=s-LEN;prevS=(s+LEN)%LEN;half=false;camPos=null}
       else{place(c,s,d);c.tot=s-LEN}
     });
     pace.s=LEN-2;pace.tot=-2-LEN;pace.v=0;pace.m.visible=true;
@@ -963,7 +921,7 @@ function startRules(dt){
     if(c===mine&&!jumped&&u<ZONE&&u>-H-60&&spdOf(c)>PACE_SPEED+6){jumped=true;blackFlag('go','jumping the start')}
     if(fast&&u>=ZONE&&u<=0||totOf(c)>=0)goGreenStart();
   }
-  if(jumped||tot>=0||auto||inPit)return;
+  if(jumped||tot>=0||inPit)return;
   // no passing the car ahead, or the inside car in your row, before the line
   const passed=[mine.ahead,mine.partner].some(o=>o&&!(o===pace&&raceState!=='pace')&&!o.out&&tot-totOf(o)>3);
   if(passed){
@@ -1010,6 +968,80 @@ function phaseText(){
 
 // ---- spin-outs: a corner tap or a hard hit turns the car around ----
 let spinT=0,loose=false,hold=1; // loose: knocked sideways and the rear tyres have not hooked up again
+// ---- computer drivers: same car, same pedals and wheel as you. Only the decisions are theirs ----
+const lineD=s=>{const w=(s%LEN+LEN)%LEN,into=w<LEN/2?w-H:w-H-LEN/2; // wide on entry, down to the apron at the apex, back out
+  if(into>=0&&into<=PI*R){const n=Math.sin(into/R);return -12*n+Math.sqrt(144*n*n+4081)-60}
+  const a=Math.min(Math.abs(wrap(s)),Math.abs(w-LEN/2));return a<=H-12?5:Math.sqrt(4225-(a-H+12)**2)-60};
+// fastest speed for each metre of the lap, worked out from the same tyre numbers the physics uses
+const PROFILE=(()=>{const N=322,ds=LEN/N,vmax=i=>{const s=i*ds,f=frame(s);if(Math.abs(f.nx)<.001)return 60;const b=bank(s),k=1/65;let lo=10,hi=70;
+    for(let n=0;n<24;n++){const v=(lo+hi)/2,ay=v*v*k,gn=9.81*Math.cos(b)+ay*Math.sin(b),F=1520*gn*.518/2,side=1520*ay*.55/1.6*.55,
+      grip=w=>w*1.48*(1-.18*(w/3800-1));
+      grip(F+side)+grip(Math.max(200,F-side))>1520*(ay-9.81*Math.sin(b))*.518?lo=v:hi=v}
+    return lo};
+  const V=[];for(let i=0;i<N;i++)V.push(vmax(i));
+  for(let n=0;n<2;n++)for(let i=N-1;i>=0;i--)V[i]=Math.min(V[i],Math.sqrt(V[(i+1)%N]**2+2*6*ds));
+  return s=>V[Math.floor(((s%LEN+LEN)%LEN)/ds)%N]})();
+const CARKEYS=()=>({x,z,h,vel,v,r,steer,thr,brk,gear,rpm,shiftT,axF,latF,slip,lock,rearLock,loose,hold,spinT,pit,stalled,crank,rolling,scraped,wallT,temp:temp.slice(),wear:wear.slice()});
+function loadCar(p){({x,z,h,vel,v,r,steer,thr,brk,gear,rpm,shiftT,axF,latF,slip,lock,rearLock,loose,hold,spinT,pit,stalled,crank,rolling,scraped,wallT}=p);for(let i=0;i<4;i++){temp[i]=p.temp[i];wear[i]=p.wear[i]}}
+// take over from the slow formation running: same place, same speed
+function toPhysics(c){const f=frame(c.s),curved=Math.abs(f.nx)>.001,sp=c.v;
+  c.p={x:f.x+f.nx*c.d,z:f.z+f.nz*c.d,h:Math.atan2(f.nx,f.nz)-Math.atan2(c.dd||0,Math.max(sp,8)),vel:sp,v:0,r:curved?sp/(R+c.d):0,
+    steer:0,thr:.5,brk:0,gear:sp>29?4:sp>21?3:sp>13?2:1,rpm:IDLE,shiftT:0,axF:0,latF:0,slip:0,lock:false,rearLock:false,loose:false,hold:1,spinT:0,pit:false,stalled:false,crank:0,rolling:false,scraped:false,wallT:0,temp:[150,170,155,165],wear:[0,0,0,0]};
+  c.lost=0;c.stuck=0;c.back=0;c.dead=0}
+function toRail(c){const p=c.p;if(!p)return;const f=frame(c.s),yaw=Math.atan2(Math.sin(p.h-Math.atan2(f.nx,f.nz)),Math.cos(p.h-Math.atan2(f.nx,f.nz)));
+  c.v=Math.max(0,p.vel);c.dd=0;c.pd=0;c.spinA=yaw;c.p=null}
+// where the car is, in the terms the rest of the game uses
+function fromPhysics(c,before){const p=c.p,q=locate(p.x,p.z),f=frame(q.s),yaw=p.h-Math.atan2(f.nx,f.nz),co=Math.cos(yaw),sn=Math.sin(yaw);
+  c.tot+=wrap(q.s-before);c.s=(q.s+LEN)%LEN;c.d=q.d;c.v=Math.max(0,co*p.vel-sn*p.v);c.dd=-sn*p.vel-co*p.v;
+  c.spinA=Math.atan2(Math.sin(yaw+Math.atan2(c.dd,Math.max(c.v,8))),Math.cos(yaw+Math.atan2(c.dd,Math.max(c.v,8))))}
+// steering, gas and brake for one computer driver, from what he can see
+function drivers(c,dt,goalD,limit){
+  const p=c.p,q=locate(p.x,p.z),f=frame(q.s),track=Math.atan2(f.nx,f.nz),e=Math.atan2(Math.sin(p.h-track),Math.cos(p.h-track)),sp=Math.hypot(p.vel,p.v);
+  let turn=0,gas=0,brake=0;
+  if(p.stalled){c.back=0;return{turn:0,gas:sp<3?1:0,brake:0}} // as for you: stop, then hold the gas
+  if(c.back>0){ // backing out: steer so the nose swings toward where it needs to go
+    c.back-=dt;turn=Math.abs(e)>.25?(e>0?1:-1):q.d>0?-1:1;return{turn,gas:0,brake:p.vel<-5?0:1}}
+  c.stuck=sp<1.5?c.stuck+dt:0;
+  if(c.stuck>1.5){c.back=2;c.stuck=0} // on the gas and going nowhere: nose in the wall or against a car
+  if(Math.abs(e)>1.2){ // spun: drive it round until it points the right way
+    turn=e>0?-1:1;if(p.vel>8)brake=.5;else gas=sp<4?.9:.5;
+  }else{
+    const Ld=7+.22*Math.max(0,p.vel),ahead=q.s+Ld,g=frame(ahead),
+      line=Math.max(-7,Math.min(5.3,goalD(ahead))),tx=g.x+g.nx*line,tz=g.z+g.nz*line;
+    let al=Math.atan2(-(tz-p.z),tx-p.x)-p.h;al=Math.atan2(Math.sin(al),Math.cos(al));
+    const k=2*Math.sin(al)/Ld,free=Math.atan(2.8*k)+.0016*p.vel*p.vel*k-(p.r-p.vel*k)*c.hands,
+      slide=Math.atan2(p.v+1.35*p.r,Math.max(p.vel,6)),del=Math.max(slide-.2,Math.min(slide+.2,free));
+    turn=Math.max(-1,Math.min(1,del*12/PI));
+    const want=Math.min(limit,PROFILE(q.s+Math.max(0,p.vel)*.45)*c.skill),over=want-p.vel;
+    gas=p.stalled?1:Math.max(0,Math.min(1,over*.6+.25))*(over>-1?1:0)*(Math.abs(p.r-p.vel*k)<.25?1:.25);
+    brake=over<-1.5&&!p.stalled?Math.min(1,(-over-1.5)*.25):0;
+    // caught out: every driver reacts a little differently, every time
+    if(p.loose){if(!c.lost){c.lost=.08+Math.random()*.32;c.held=p.steer;c.hands=.05+Math.random()*.14}if((c.lost=Math.max(.001,c.lost-dt))>.001){turn=c.held;brake=0}else gas*=.4}
+    else{c.lost=0;c.hands=.12}
+  }
+  return{turn,gas,brake}
+}
+// run one computer car through the very same physics as yours
+function aiCar(c,dt,goalD,limit,hit){
+  const mineNow=CARKEYS(),in_=drivers(c,dt,goalD,limit),before=c.s,q=c.dz||{front:0,rear:0,left:0,right:0};
+  loadCar(c.p);
+  steer+=(in_.turn-steer)*Math.min(1,dt*12);thr+=(in_.gas-thr)*Math.min(1,dt*10);brk+=(in_.brake-brk)*Math.min(1,dt*12);
+  carStep(dt,{me:false,gas:thr>.05,brake:brk>.05,go:thr>.5,inPit:false,slow:false,lim:false,lock:PI,offset:0,ratio:12,bias:0,
+    pow:1-.07*q.front-.02*q.rear,bend:0,aero:Math.min(1,.55*q.front+.2*q.rear+.1*(q.left+q.right))});
+  if(hit)wallStep(dt,c);
+  const min=-W/2-26,w=locate(x,z);if(w.d<min){const f=frame(w.s),push=min-w.d;x+=f.nx*push;z+=f.nz*push;v*=.5;vel*=.9}
+  c.p=CARKEYS();loadCar(mineNow);fromPhysics(c,before);
+  // hopelessly tangled: towed back onto the apron, stopped and pointing the right way, like your own tow
+  c.dead=Math.hypot(c.p.vel,c.p.v)<3||c.d<-13?(c.dead||0)+dt:0;
+  if(c.dead>8){c.d=-6.5;c.v=0;c.dd=0;toPhysics(c);c.dead=0}
+}
+// qualifying: each driver really drives a lap, alone
+function aiLap(skill){
+  const c={s:(LEN-90)%LEN,d:4,v:34,dd:0,tot:-90,skill,hands:.12};toPhysics(c);let start=null;
+  for(let i=0;i<120*70;i++){const was=c.tot;aiCar(c,1/120,lineD,99,false);
+    if(was<0&&c.tot>=0)start=i;else if(was<LEN&&c.tot>=LEN&&start!==null)return(i-start)/120}
+  return 30;
+}
 // ---- crash physics: six spheres per car, barely any bounce, and torque from where the car is struck ----
 // sphere = [forward, right, radius]: the two bumpers and the four corners
 const HULL=[[2,0,.66],[-2,0,.66],[1.2,-.5,.55],[1.2,.5,.55],[-1.2,-.5,.55],[-1.2,.5,.55]],REST=.2,IZ=2600;
@@ -1041,14 +1073,15 @@ function dent(group,q){
     if(m.userData.dent)m.geometry.dispose();m.geometry=g;m.userData.dent=k}
 }
 // sparks: a small pool of hot flecks
-const sparks=Array.from({length:40},()=>{const m=new T.Mesh(new T.BoxGeometry(.16,.04,.04),glow(0xffc43a));m.visible=false;scene.add(m);return{m,v:[0,0,0],life:0}});
+// (no PS1 vertex snapping here: at low resolution it flattens something this thin to nothing)
+const sparks=Array.from({length:120},(_,i)=>{const m=new T.Mesh(new T.BoxGeometry(.6,.07,.07),new T.MeshBasicMaterial({color:[0xfff3b0,0xffc43a,0xff7a1a][i%3],fog:false}));m.visible=false;m.frustumCulled=false;scene.add(m);return{m,v:[0,0,0],life:0}});
 let nextSpark=0;
-function spray(px,py,pz,vx,vz,n){for(let i=0;i<n;i++){const q=sparks[nextSpark++%sparks.length];q.m.position.set(px,py,pz);q.m.visible=true;q.life=.2+Math.random()*.25;
-  q.v=[vx*(.3+Math.random()*.4)+Math.random()*4-2,1+Math.random()*3,vz*(.3+Math.random()*.4)+Math.random()*4-2];q.m.rotation.y=Math.atan2(-vz,vx)}}
+function spray(px,py,pz,vx,vz,n){for(let i=0;i<n;i++){const q=sparks[nextSpark++%sparks.length];q.m.position.set(px,py,pz);q.m.visible=true;q.life=.25+Math.random()*.35;
+  q.v=[vx*(.7+Math.random()*.35)+Math.random()*5-2.5,2+Math.random()*4,vz*(.7+Math.random()*.35)+Math.random()*5-2.5]; /* they carry on with the car, so you see them */q.m.rotation.y=Math.atan2(-vz,vx)}}
 function sparkStep(dt){for(const q of sparks)if(q.life>0){q.life-=dt;q.v[1]-=14*dt;const o=q.m.position;o.x+=q.v[0]*dt;o.y+=q.v[1]*dt;o.z+=q.v[2]*dt;if(q.life<=0)q.m.visible=false}}
 
 // the concrete wall: glancing blows scrape along it, hard angles stop the car dead
-function wallStep(dt){
+function wallStep(dt,who={me:true}){
   const c=Math.cos(h),sn=Math.sin(h);let pen=0,wa=0,wl=0,sum=0;
   for(const[a,l,rad]of HULL){const q=locate(x+c*a+sn*l,z-sn*a+c*l),over=q.d+rad-7.95;if(over>0){pen=Math.max(pen,over);wa+=a*over;wl+=l*over;sum+=over}}
   wallT-=dt;if(!sum){if(wallT<=0)scraped=false;return}
@@ -1057,20 +1090,22 @@ function wallStep(dt){
   x-=nx*pen;z-=nz*pen;
   let wx=c*vel-sn*v,wz=-sn*vel-c*v,vn=wx*nx+wz*nz,vt=wx*tx+wz*tz;
   const qx=c*wa+sn*wl,qz=-sn*wa+c*wl,angle=Math.atan2(Math.max(0,vn),Math.abs(vt)),steep=angle>25*PI/180;
+  // sparks fly from where the metal meets the wall, off toward the track
+  const touch=frame(locate(x+qx,z+qz).s),sx=touch.x+touch.nx*7.92,sz=touch.z+touch.nz*7.92,sy=height(s,7.92)+.7,
+    burst=n=>spray(sx,sy,sz,tx*vt-nx,tz*vt-nz,n);
+  if(vn>2&&(!scraped||vn>5))burst(Math.min(45,8+vn*3|0));
   if(vn>.3){
     if(!scraped||vn>5){
-      incident(mine,MASS*vn>HEAVY_WALL?2:0);addDamage({me:true},wa,Math.max(wl,.3),vn*(steep?1:.75));
-      if(vn>9)throwCaution();
-      if(steep){pitch=Math.min(.09,.02+vn*.005);vt*=.45;r*=.35;r+=(qz*(-nx)-qx*(-nz))*(1+REST)*vn*MASS/IZ*.12}
-      else{const scrub=(1.8+3.2*angle/(25*PI/180))*Math.min(1,vn/2.5);vt-=Math.sign(vt)*Math.min(Math.abs(vt),scrub)} // 5 to 15 mph
+      incident(who.me?mine:who,MASS*vn>HEAVY_WALL?2:0);addDamage(who,wa,Math.max(wl,.3),vn*(steep?1:.75));
+      if(vn>9&&who.me)throwCaution();
+      if(steep){if(who.me)pitch=Math.min(.09,.02+vn*.005);vt*=.45;r*=.35;r+=(qz*(-nx)-qx*(-nz))*(1+REST)*vn*MASS/IZ*.12}
+      else{const scrub=(1.8+3.2*angle/(25*PI/180))*Math.min(1,vn/2.5);vt-=Math.sign(vt)*Math.min(Math.abs(vt),scrub);r+=(qz*(-nx)-qx*(-nz))*(1+REST)*vn*MASS/IZ*.12} // 5 to 15 mph
     }
     vn=steep?-Math.min(2.5,.08*vn):-REST*vn;
   }else vn=Math.min(vn,0);
   scraped=true;wallT=.3;
   vt-=Math.sign(vt)*Math.min(Math.abs(vt),1.6*dt); // grinding along it
-  if(Math.abs(vt)>6)spray(x+qx+nx*.45,height(s,7.9)+.55,z+qz+nz*.45,tx*vt,tz*vt,Math.random()<.5?2:1);
-  // a shallow hit is steered round until the car runs along the wall
-  if(!steep){const th=Math.atan2(nx,nz),e=Math.atan2(Math.sin(h-th),Math.cos(h-th));if(e<0&&e>-.7){h-=e*Math.min(1,dt*9);r*=Math.exp(-6*dt)}}
+  if(Math.abs(vt)>3)burst(Math.random()<.5?3:2);
   wx=tx*vt+nx*vn;wz=tz*vt+nz*vn;vel=wx*Math.cos(h)-wz*Math.sin(h);v=-wx*Math.sin(h)-wz*Math.cos(h);
 }
 
@@ -1079,7 +1114,8 @@ function hullOf(o){
   if(o.me){const f=frame(o.s),a=h-Math.atan2(f.nx,f.nz),c=Math.cos(a),n=Math.sin(a);return{o,a,vs:c*vel-n*v,vd:-n*vel-c*v,w:r,im:1/MASS,ii:1/IZ}}
   if(o.remote){const f=frame(o.s),a=o.h-Math.atan2(f.nx,f.nz);return{o,a,vs:Math.cos(a)*o.vel,vd:-Math.sin(a)*o.vel,w:0,im:1/MASS,ii:1/IZ}}
   if(o===pace)return{o,a:0,vs:o.v,vd:0,w:0,im:0,ii:0};
-  const vd=o.spin?o.spin.slide:o.dd||0;return{o,a:(o.spinA||0)-Math.atan2(vd,Math.max(o.v,8)),vs:o.v,vd,w:0,im:1/MASS,ii:1/IZ}
+  if(o.p){const q=o.p,f=frame(o.s),a=q.h-Math.atan2(f.nx,f.nz),c=Math.cos(a),n=Math.sin(a);return{o,a,vs:c*q.vel-n*q.v,vd:-n*q.vel-c*q.v,w:q.r,im:1/MASS,ii:1/IZ}}
+  const vd=o.dd||0;return{o,a:(o.spinA||0)-Math.atan2(vd,Math.max(o.v,8)),vs:o.v,vd,w:0,im:1/MASS,ii:1/IZ}
 }
 function collide(A,B,move){
   const gap=wrap(B.o.s-A.o.s),side=B.o.d-A.o.d;if(Math.abs(gap)>6||Math.abs(side)>6)return;
@@ -1114,58 +1150,51 @@ function give(P,Js,Jd,torque){
   const dvs=Js*P.im,dvd=Jd*P.im;let dw=torque*P.ii;
   P.vs+=dvs;P.vd+=dvd;
   const calm=caution.on||session==='race'&&raceState!=='green'; // nobody spins behind the pace car
-  if(calm)dw*=.15;
+  if(calm&&!o.me)dw*=.15;
   if(o.me){const c=Math.cos(P.a),n=Math.sin(P.a);vel+=dvs*c-dvd*n;v+=-dvs*n-dvd*c;
     r=Math.max(-2,Math.min(2,r+dw));P.w=r;
     if(Math.abs(dw)>.45&&Math.abs(vel)>10){loose=true;spinT=Math.max(spinT,.3+Math.min(1.5,Math.abs(dw))*.6)}}
-  else{o.v=Math.max(0,o.v+dvs);const lim=(k,n)=>Math.max(-n,Math.min(n,k));
-    if(o.spin)o.spin.slide=lim(o.spin.slide+dvd,8);else{o.dd=lim((o.dd||0)+dvd,6);o.pd=lim((o.pd||0)+dvd*.5,3)}
-    const turn=Math.abs(dw);
-    if(globalThis.TURN)console.log('turn',turn.toFixed(2));
-    if(turn>.55&&!o.spin&&!(o.immune>0)&&o.v>10){const dir=Math.sign(dw),full=turn>=1.3,angle=full?2*PI:Math.min(1.5,(turn-.3)*1.6);
-      o.spin={t:0,T:full?2.2+Math.min(1,turn-1.3):.8+angle*.9,dir,angle,full,slide:(o.dd||0)-dir*1.5*Math.min(1,angle/PI)}}}
+  else if(o.p){const q=o.p,c=Math.cos(P.a),n=Math.sin(P.a); // exactly what happens to your car
+    q.vel+=dvs*c-dvd*n;q.v+=-dvs*n-dvd*c;q.r=Math.max(-2,Math.min(2,q.r+dw));P.w=q.r;
+    if(Math.abs(dw)>.45&&Math.abs(q.vel)>10){q.loose=true;q.spinT=Math.max(q.spinT,.3+Math.min(1.5,Math.abs(dw))*.6)}}
+  else{const lim=(k,n)=>Math.max(-n,Math.min(n,k));o.v=Math.max(0,o.v+dvs);o.dd=lim((o.dd||0)+dvd,6);o.pd=lim((o.pd||0)+dvd*.5,3)} // slow formation running
 }
-// an AI car knocked sideways: a light hit steps out and is caught; only a heavy one goes all the way round
-function aiSpin(c,dt){
-  const sp=c.spin;sp.t+=dt;const k=Math.min(1,sp.t/sp.T);
-  const swing=sp.full?1-(1-k)**2:k<.4?1-(1-k/.4)**2:(1+Math.cos(PI*(k-.4)/.6))/2;
-  c.spinA=sp.dir*sp.angle*swing;c.v=Math.max(5,c.v-(sp.full?11:8*sp.angle/(PI/2))*dt);
-  sp.slide+=((sp.full?-1.2:0)-sp.slide)*Math.min(1,dt*1.2);c.d=Math.max(-6.9,Math.min(6.9,c.d+sp.slide*dt));c.dd=0;
-  const ds=c.v*dt*(Math.abs(frame(c.s).nx)>.001?R/(R+c.d):1);c.s=(c.s+ds+LEN)%LEN;c.tot+=ds;
-  if(k>=1){c.spin=null;c.spinA=0;c.immune=sp.full?3:1.5;c.pd=0}
-}
-function grid(){spinT=0;loose=false;hold=1;pitch=0;ai.forEach((c,i)=>{if(c.dz){c.dz=null;dent(c.m,{front:0,rear:0,left:0,right:0})}c.spin=null;c.spinA=c.immune=0;const k=i+1;c.s=-8+(k>>1)*7;c.d=k%2?2.2:-2;c.tot=c.s;c.v=0;c.pd=0;c.pace=(i*3%7)*.3;c.inc=c.chain=c.sev=0;c.out=false;c.exit=c.ahead=c.partner=c.best=c.lapN=undefined;c.mark=c.done=undefined;if(c.m)c.m.visible=true})}
+function grid(){spinT=0;loose=false;hold=1;pitch=0;ai.forEach((c,i)=>{if(c.dz){c.dz=null;dent(c.m,{front:0,rear:0,left:0,right:0})}c.p=null;c.spinA=c.immune=0;c.skill=.935+((i*3%7)*.3)*.017;c.hands=.12;const k=i+1;c.s=-8+(k>>1)*7;c.d=k%2?2.2:-2;c.tot=c.s;c.v=0;c.pd=0;c.pace=(i*3%7)*.3;c.inc=c.chain=c.sev=0;c.out=false;c.exit=c.ahead=c.partner=c.best=c.lapN=undefined;c.mark=c.done=undefined;if(c.m)c.m.visible=true})}
 function traffic(dt){
-  const at=locate(x,z),me={s:at.s,d:at.d,v:vel,me:true},all=started&&!inPit&&!auto?[me,...live().filter(c=>!c.exit)]:live().filter(c=>!c.exit);
+  const at=locate(x,z),me={s:at.s,d:at.d,v:vel,me:true},all=started&&!inPit?[me,...live().filter(c=>!c.exit)]:live().filter(c=>!c.exit);
   if(caution.on||started&&session==='race'&&raceState!=='green'&&pace.m.visible&&pace.d>-8)all.push(pace);
   for(const c of live()){
-    c.immune-=dt;if(c.spin){aiSpin(c,dt);continue}
-    if(c.exit){aiExit(c,dt);continue}
-    if(started&&session==='race'&&raceState!=='green'){formation(c,dt);continue}
-    const turn=bank(c.s+22)>.2,high=ai.indexOf(c)%2===1; // half the field runs the high groove
-    let goalV=(turn?(high?32.6:32):41)+c.pace,goalD=turn?(high?-1.4:-4.8):(high?3.8:1.2);
+    if(c.exit){c.p=null;aiExit(c,dt);continue}
+    if(started&&session==='race'&&raceState!=='green'){toRail(c);c.spinA*=1-3*dt;formation(c,dt);continue}
+    if(!caution.on){
+      if(!c.p)toPhysics(c);
+      // pick a groove: the racing line, or a car's width higher; go round anyone slower, never into anyone alongside
+      const high=ai.indexOf(c)%2===1;let hard=null,limit=99;
+      for(const o of all){if(o===c)continue;const gap=wrap(o.s-c.s),closing=Math.max(0,c.v-o.v);
+        if(gap>0&&gap<28+closing*2.5&&Math.abs(o.d-c.d)<2.4){hard=o.d<0?o.d+3.2:o.d-3.2;if(gap<24+closing*1.1)limit=Math.min(limit,Math.max(5,o.v+(gap-15)*.5))}}
+      let near=null;for(const o of all)if(o!==c&&Math.abs(wrap(o.s-c.s))<8&&Math.abs(o.d-c.d)<3.6)near=o;
+      let goal=s=>lineD(s);if(hard!==null)goal=()=>hard;
+      if(near){limit=Math.min(limit,PROFILE(c.s+10)*c.skill*.93);const keep=near.d+(c.d>near.d?2.9:-2.9),g=goal;goal=s=>c.d>near.d?Math.max(keep,g(s)):Math.min(keep,g(s))}
+      if(started&&session==='race'&&c.tot<0){goal=()=>c.lane;limit=36} // no passing before the line
+      aiCar(c,dt,goal,limit,true);continue}
+    toRail(c);
+    let goalV=30,goalD=0;
     if(caution.on){
       // single file behind the pace car
       const order=[pace,...live().sort((a,b)=>b.tot-a.tot)],ahead=order[order.indexOf(c)-1],gap=(ahead.s-c.s+LEN)%LEN;
       goalV=gap>LEN*.9?6:Math.max(6,Math.min(27,17+(gap-9)*.6));goalD=0;
       const g2=wrap(at.s-c.s);if(!inPit&&g2>0&&g2<10&&Math.abs(at.d-c.d)<2.3)goalV=Math.min(goalV,Math.abs(vel));
-    }else
-    for(const o of all){const gap=wrap(o.s-c.s);if(o!==c&&gap>0&&gap<13&&Math.abs(o.d-c.d)<2.3){goalD=o.d<0?o.d+3:o.d-3;if(gap<7)goalV=Math.min(goalV,o.v)}}
-    // tucked in behind another car the air is easier, which sets up a run alongside
-    if(!caution.on&&all.some(o=>o!==c&&o!==pace&&wrap(o.s-c.s)>4&&wrap(o.s-c.s)<12&&Math.abs(o.d-c.d)<3.2))goalV+=1.7;
-    for(const o of all)if(o!==c&&Math.abs(wrap(o.s-c.s))<5.5&&Math.abs(goalD-o.d)<2.3)goalD=o.d+(c.d>o.d?2.4:-2.4);
-    if(started&&session==='race'&&c.tot<0){ // no passing before the line
-      goalD=c.lane;goalV=36;const a=c.ahead;if(a&&a!==pace){const at2=a===mine?tot:a.tot;goalV=Math.min(goalV,Math.max(8,(a===mine?Math.abs(vel):a.v)+(at2-c.tot-6)))}}
+    }
     c.v+=Math.max(-9,Math.min(3.2,goalV-c.v))*dt;
     c.dd=(c.dd||0)+(Math.max(-2.5,Math.min(2.5,goalD-c.d))+c.pd-(c.dd||0))*Math.min(1,dt*4);c.pd*=1-1.5*dt;
-    c.d=Math.max(-6.9,Math.min(6.9,c.d+c.dd*dt));
+    c.d=Math.max(Math.min(-6.9,c.d),Math.min(6.9,c.d+c.dd*dt));c.spinA=(c.spinA||0)*(1-3*dt);
     const ds=c.v*dt*(Math.abs(frame(c.s).nx)>.001?R/(R+c.d):1);c.s=(c.s+ds+LEN)%LEN;c.tot+=ds;
   }
   let mS=0,mD=0;
   const n0=frame(at.s),mySide=(Math.cos(h)*vel-Math.sin(h)*v)*n0.nx+(-Math.sin(h)*vel-Math.cos(h)*v)*n0.nz,sideways=o=>o.me?mySide:o.dd||0;
-  const move=(c,s,d)=>{if(c.remote)return;if(c.me){mS+=s;mD+=d}else{c.s=(c.s+s+LEN)%LEN;c.tot+=s;c.d=Math.max(-6.9,Math.min(6.9,c.d+d))}};
+  const move=(c,s,d)=>{if(c.remote)return;if(c.me){mS+=s;mD+=d}else if(c.p){const f=frame(c.s);c.p.x+=f.nx*d+f.nz*s;c.p.z+=f.nz*d-f.nx*s}else{c.s=(c.s+s+LEN)%LEN;c.tot+=s;c.d=Math.max(Math.min(-6.9,c.d),Math.min(6.9,c.d+d))}};
   // other players online: your own car takes its half of the hit, and their game works out theirs
-  if(session==='online'&&started&&!inPit&&!auto)for(const r of remotes.values()){if(!r.m.visible)continue;const q=locate(r.x,r.z);if(q.d>-8)all.push({remote:true,s:q.s,d:q.d,h:r.h,vel:r.vel})}
+  if(session==='online'&&started&&!inPit)for(const r of remotes.values()){if(!r.m.visible)continue;const q=locate(r.x,r.z);if(q.d>-8)all.push({remote:true,s:q.s,d:q.d,h:r.h,vel:r.vel})}
   const hulls=all.map(hullOf);
   for(let i=0;i<hulls.length;i++)for(let j=i+1;j<hulls.length;j++)collide(hulls[i],hulls[j],move);
   if(!started)return;
@@ -1180,18 +1209,18 @@ function spotter(dt){
   const say=low&&high?'THREE WIDE!':low?'CAR LOW!':high?'CAR HIGH!':was&&clearT>0?'CLEAR!':'';
   speak(say);$('spot').textContent=say;$('spot').style.display=say?'block':'none';
 }
-function recover(){auto=null;inPit=blend=false;service=null;const s=locate(x,z).s,f=frame(s);x=f.x;z=f.z;h=Math.atan2(f.nx,f.nz);vel=v=r=axF=latF=0}
+function recover(){inPit=blend=false;service=null;const s=locate(x,z).s,f=frame(s);x=f.x;z=f.z;h=Math.atan2(f.nx,f.nz);vel=v=r=axF=latF=0}
 
-let x,z,h,vel,gear,steer=0,rpm=1050,manual=false,camMode=0,shiftT=0,lap=1,lapT=0,last=0,best=0,half=false,prevS,started=false,v=0,r=0,axF=0,pit=false;
-const temp=[140,140,140,140];let thr=0,brk=0,latF=0,slip=0,lock=false,sq;// LF RF LR RR
-function reset(){x=-8;z=R-2;h=0;vel=0;gear=1;lapT=0;half=false;prevS=LEN-8;camPos=null;v=r=axF=thr=brk=latF=slip=0;temp.fill(140);tot=-8;was=false;grid()}
+let x,z,h,vel,gear,steer=0,rpm=1050,manual=false,camMode=0,shiftT=0,lap=1,lapT=0,last=0,best=0,half=false,prevS,started=false,v=0,r=0,axF=0,stalled=false,crank=0,rearLock=false,pit=false;
+const temp=[110,110,110,110];let thr=0,brk=0,latF=0,slip=0,lock=false,sq;// LF RF LR RR
+function reset(){stalled=pit=false;x=-8;z=R-2;h=0;vel=0;gear=1;lapT=0;half=false;prevS=LEN-8;camPos=null;v=r=axF=thr=brk=latF=slip=0;temp.fill(110);tot=-8;was=false;grid()}
 let camPos;reset();
 const keys={},alias={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
 // street stock drivetrain: 27 in rear tyres, 5.29 final drive; 1st for rolling starts and pit road, 4th direct
 const TIRE=.3429,GR=[0,2.2,1.64,1.28,1],FINAL=5.29,IDLE=1050,SHIFT_UP=7200,SHIFT_DOWN=4800,REDLINE=7600,
   rpmOf=(v,g)=>Math.abs(v)/(2*PI*TIRE)*60*GR[g]*FINAL,rpmAt=g=>rpmOf(vel,g);
 let rolling=false; // came off the pace lap in 4th and not yet up to racing revs
-function shift(n){if(n>=1&&n<=4&&n!==gear&&rpmAt(n)<7900){gear=n;shiftT=.18}}
+function shift(n){if(n>=1&&n<=4&&n!==gear){gear=n;shiftT=.18}}
 
 let ac,o1,filt,vol;
 // V8 loop recorded at 4500 rpm: one pulse per cylinder, with the two exhaust banks
@@ -1216,11 +1245,12 @@ function v8Voice(dest){
   src.connect(sh);sh.connect(body);body.connect(bark);bark.connect(lp);lp.connect(dest);src.start(0,Math.random()*.5);
   return{src,lp};
 }
-const opt={bias:56,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,autoPit:false,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
-try{const s=JSON.parse(localStorage.getItem('sn-settings'));if(s)Object.assign(opt,s,{vol:Object.assign(opt.vol,s.vol)})}catch(e){}
+const opt={bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
+try{const s=JSON.parse(localStorage.getItem('sn-settings'));if(s){if(s.biasV!==2){delete s.bias;delete s.biasV} /* old 52-62 range */
+  Object.assign(opt,s,{vol:Object.assign(opt.vol,s.vol)})}}catch(e){}
 if(!opt.try320){opt.try320=1;opt.res='320'} // switch saved settings to the 320x240 trial once
 const ACTIONS=[['w','Gas',['KeyW','ArrowUp'],7],['s','Brake / reverse',['KeyS','ArrowDown'],6],['a','Steer left',['KeyA','ArrowLeft']],['d','Steer right',['KeyD','ArrowRight']],
-  ['up','Shift up',['Shift','KeyE'],5],['down','Shift down',['Control','KeyQ'],4],['camera','Change camera',['KeyC'],3],['reset','Fast repair / reset car',['KeyR'],8],['pit','Pit limiter',['KeyL'],2],['manual','Auto / manual',['KeyM']],['pause','Pause',['KeyP'],9],['tires','Pit: tire choice',['KeyT'],12],['repair','Pit: repair choice',['KeyF'],13],['caution','Throw a caution',['KeyY'],14]];
+  ['up','Shift up',['Shift','KeyE'],5],['down','Shift down',['Control','KeyQ'],4],['camera','Change camera',['KeyC'],3],['reset','Fast repair / reset car',['KeyR'],8],['manual','Auto / manual',['KeyM']],['pause','Pause',['KeyP'],9],['tires','Pit: tire choice',['KeyT'],12],['repair','Pit: repair choice',['KeyF'],13],['caution','Throw a caution',['KeyY'],14]];
 function defaultControls(){opt.keys={};opt.pad={};for(const[id,,k,b]of ACTIONS){opt.keys[id]=[k[0],k[1]||''];if(id!=='a'&&id!=='d')opt.pad[id]=b===undefined?-1:b}}
 {const saved={keys:opt.keys,pad:opt.pad};defaultControls();Object.assign(opt.keys,saved.keys);Object.assign(opt.pad,saved.pad)}
 const PADNAMES=['A','B','X','Y','LB','RB','LT','RT','View','Menu','L stick','R stick','D-pad up','D-pad down','D-pad left','D-pad right','Guide'];
@@ -1241,7 +1271,7 @@ function assign(value){
 }
 function refocus(id,slot){const b=document.querySelector('#binds [data-act="'+id+'"][data-slot="'+slot+'"]');if(b)b.focus()}
 function act(a){
-  if(a==='camera')$('view').onclick();if(a==='reset'){if(damage>.01&&(fastLeft>0||session==='practice'||session==='online')&&!service){if(session==='race'||session==='qualifying')fastLeft--;repairAll();say('Fast repair. Chassis reset.')}else if(session==='practice'||session==='online')toPits();else if(session==='qualifying')endQual();else recover()}if(a==='pit')pit=!pit;if(a==='manual')$('trans').onclick();
+  if(a==='camera')$('view').onclick();if(a==='reset'){if(damage>.01&&(fastLeft>0||session==='practice'||session==='online')&&!service){if(session==='race'||session==='qualifying')fastLeft--;repairAll();say('Fast repair. Chassis reset.')}else if(session==='practice'||session==='online')toPits();else if(session==='qualifying')endQual();else recover()}if(a==='manual')$('trans').onclick();
   if(a==='tires')choice.tires=choice.tires===4?2:choice.tires===2?0:4;
   if(a==='repair')choice.repair={fast:'timed',timed:'off',off:'fast'}[choice.repair];
   if(a==='caution')throwCaution();
@@ -1290,8 +1320,8 @@ function applySettings(){
   for(const k in bus)bus[k].gain.value=level(k);
   sizeView();
   WOB.value=opt.wobble?1:0;if(![10,12,14,16].includes(opt.ratio))opt.ratio=12;
-  opt.bias=Number.isFinite(+opt.bias)?Math.max(52,Math.min(62,+opt.bias)):56;$('bias').value=opt.bias;$('biasNum').textContent=(+opt.bias).toFixed(1)+'% front';
-  opt.offset=Math.max(-15,Math.min(15,Math.round(+opt.offset)||0));$('off').value=opt.offset;$('offNum').textContent=opt.offset?Math.abs(opt.offset)+'° '+(opt.offset>0?'right':'left'):'0°';for(const b of $('ratios').children||[])b.setAttribute&&b.setAttribute('aria-pressed',+b.dataset.ratio===opt.ratio);opt.rot=Math.max(90,Math.min(360,+opt.rot||360));$('rot').value=opt.rot;$('rotNum').textContent=opt.rot+'°';opt.sens=Math.max(50,Math.min(150,+opt.sens||100));$('sens').value=opt.sens;$('sensNum').textContent=opt.sens+'%';opt.dead=Number.isFinite(+opt.dead)?Math.max(0,Math.min(40,+opt.dead)):10;$('dead').value=opt.dead;$('deadNum').textContent=opt.dead+'%';$('session').value=opt.from;$('mins').value=opt.mins;$('laps').value=opt.laps;$('autoPit').textContent=opt.autoPit?'On':'Off';if(!opt.autoPit)release();scenery.visible=opt.scenery;$('scene').textContent=opt.scenery?'On':'Off';manual=opt.manual;
+  opt.bias=Number.isFinite(+opt.bias)?Math.max(50,Math.min(56,+opt.bias)):52;$('bias').value=opt.bias;$('biasNum').textContent=(+opt.bias).toFixed(1)+'% front';
+  opt.offset=Math.max(-15,Math.min(15,Math.round(+opt.offset)||0));$('off').value=opt.offset;$('offNum').textContent=opt.offset?Math.abs(opt.offset)+'° '+(opt.offset>0?'right':'left'):'0°';for(const b of $('ratios').children||[])b.setAttribute&&b.setAttribute('aria-pressed',+b.dataset.ratio===opt.ratio);opt.rot=Math.max(90,Math.min(360,+opt.rot||360));$('rot').value=opt.rot;$('rotNum').textContent=opt.rot+'°';opt.sens=Math.max(50,Math.min(150,+opt.sens||100));$('sens').value=opt.sens;$('sensNum').textContent=opt.sens+'%';opt.dead=Number.isFinite(+opt.dead)?Math.max(0,Math.min(40,+opt.dead)):10;$('dead').value=opt.dead;$('deadNum').textContent=opt.dead+'%';$('session').value=opt.from;$('mins').value=opt.mins;$('laps').value=opt.laps;scenery.visible=opt.scenery;$('scene').textContent=opt.scenery?'On':'Off';manual=opt.manual;$('limOpt').textContent=opt.limiter?'On':'Off';
   $('res').value=opt.res;$('wobble').textContent=opt.wobble?'On':'Off';$('touchBtn').textContent=opt.touch?'On':'Off';if($('stage').classList)$('stage').classList.toggle('touch',!!opt.touch);$('fpsBtn').textContent=opt.fps?'On':'Off';$('fps').style.display=opt.fps?'block':'none';$('shifting').textContent=manual?'Manual':'Automatic';$('trans').textContent='Shifting: '+(manual?'manual':'automatic');
   for(const i of document.querySelectorAll('#settings input[data-vol]'))i.value=opt.vol[i.dataset.vol];
   drawBinds();drawPads();
@@ -1383,6 +1413,7 @@ $('resume').onclick=()=>pause(false);
 $('restart').onclick=()=>start(session);$('skipPause').onclick=()=>{pause(false);skipSession()};
 $('skip').onclick=()=>{$('skip').blur();skipSession()};
 $('view').onclick=()=>camMode=(camMode+1)%3;
+$('limOpt').onclick=()=>{opt.limiter=!opt.limiter;applySettings()};
 $('trans').onclick=$('shifting').onclick=()=>{opt.manual=!manual;applySettings()};
 $('go').onclick=start;$('quit').onclick=showMenu;
 let opener;
@@ -1407,7 +1438,6 @@ $('off').oninput=()=>{opt.offset=+$('off').value;applySettings()};
 $('sens').oninput=()=>{opt.sens=+$('sens').value;applySettings()};
 $('mins').onchange=e=>{opt.mins=e.target.value;applySettings()};$('session').onchange=e=>{opt.from=e.target.value;applySettings()};$('laps').onchange=e=>{opt.laps=e.target.value;applySettings()};
 $('again').onclick=()=>start(session==='qualifying'?'race':undefined);$('resMenu').onclick=()=>showMenu();
-$('autoPit').onclick=()=>{opt.autoPit=!opt.autoPit;applySettings()};
 $('scene').onclick=()=>{opt.scenery=!opt.scenery;applySettings()};
 $('wobble').onclick=()=>{opt.wobble=!opt.wobble;applySettings()};
 $('fpsBtn').onclick=()=>{opt.fps=!opt.fps;applySettings()};
@@ -1433,7 +1463,7 @@ $('defaults').onclick=()=>{waiting=null;defaultControls();applySettings()};
 addEventListener('blur',()=>{held.clear();for(const k in keys)keys[k]=0;if(ac)ac.suspend()});
 addEventListener('focus',()=>{if(ac&&!paused)ac.resume()});
 // touch controls: each finger is followed, so two can press at once and one can slide from arrow to arrow
-const fingers=new Map(),touchKeys=['a','d','s','w'],touchButtons=[...document.querySelectorAll('#pad button')];
+const fingers=new Map(),touchKeys=['a','d','s','w'],touchButtons=[...document.querySelectorAll('#pad button[data-k]')];
 function touchSync(){
   const down=new Set(fingers.values());
   for(const b of touchButtons){const k=b.dataset.k,on=down.has(k);if(b.on===on)continue;b.on=on;keys[k]=on?1:0;if(b.classList)b.classList.toggle('on',on)}
@@ -1442,12 +1472,16 @@ const under=e=>{const el=document.elementFromPoint&&document.elementFromPoint(e.
 $('pad').onpointerdown=e=>{e.preventDefault();fingers.set(e.pointerId,under(e));touchSync()};
 $('pad').onpointermove=e=>{if(fingers.has(e.pointerId)){fingers.set(e.pointerId,under(e));touchSync()}};
 $('pad').oncontextmenu=e=>e.preventDefault();
+// the gear buttons put the box in manual on first use, then shift
+for(const b of document.querySelectorAll('#pad button[data-shift]')){
+  b.onpointerdown=()=>{b.classList.add('on');if(!manual){opt.manual=true;applySettings()}shift(gear+ +b.dataset.shift)};
+  b.onpointerup=b.onpointercancel=b.onpointerleave=()=>b.classList.remove('on')}
 for(const type of['pointerup','pointercancel'])addEventListener(type,e=>{if(fingers.delete(e.pointerId))touchSync()});
 $('tPause').onclick=()=>pause(true);
 // holding one thumb and tapping the other reads as a zoom on iPhone: swallow those gestures
 for(const type of['gesturestart','gesturechange','dblclick'])addEventListener(type,e=>e.preventDefault(),{passive:false});
 for(const type of['touchstart','touchmove','touchend'])addEventListener(type,e=>{
-  if(touchShown&&e.cancelable&&!(e.target.closest&&e.target.closest('button:not([data-k]),input,select')))e.preventDefault()},{passive:false});
+  if(touchShown&&e.cancelable&&!(e.target.closest&&e.target.closest('button:not([data-k]):not([data-shift]),input,select')))e.preventDefault()},{passive:false});
 let touchShown=null;
 function touchUi(){
   const show=!!(opt.touch&&started&&!paused&&!result);if(show===touchShown)return;touchShown=show;
@@ -1455,8 +1489,76 @@ function touchUi(){
   if(!show){fingers.clear();touchSync()}
 }
 
+// the one car model: your car and every computer car run exactly this. e = what the driver and the car's condition ask of it
+function carStep(dt,e){
+  const M=1520,G=9.81,A=1.35,B=1.45,L=A+B,{gas,brake}=e;let{s,d}=locate(x,z);
+  shiftT-=dt;
+  rpm=Math.min(REDLINE,Math.max(IDLE,rpmAt(gear)));
+  if(!manual&&shiftT<=0){
+    // behind the pace car it works up to 4th early and holds it, through the green until the revs come up
+    const slow=e.slow;
+    if(slow)rolling=true;else if(e.inPit||rpm>SHIFT_DOWN||Math.abs(vel)<10)rolling=false;
+    const up=slow?Math.abs(vel)>[0,6,9,13][gear]:rpm>=(gear===3?5600:SHIFT_UP), // into 4th early: it stays there all lap
+     down=rpm<(rolling?[0,0,1200,1400,1800][gear]:gear===4?3400:SHIFT_DOWN) /* stays in 4th through the turns */;
+    if(gear<4&&up)shift(gear+1);else if(gear>1&&down)shift(gear-1)}
+  const off=d<-13&&!onPit(x,z),b=d>-8?bank(s):0,u=vel,au=Math.abs(u);
+  // loads: banking presses the car down, pedals move weight front/rear, cornering moves it sideways
+  const gn=G*Math.cos(b)+Math.max(0,u*r)*Math.sin(b),long=M*axF*.55/L,side=M*(latF+=(u*r-latF)*Math.min(1,dt*5))*.55/1.6;
+  const Ff=M*gn*B/L-long,Fr=M*gn*A/L+long;
+  const load=[Ff/2-side*.55,Ff/2+side*.55,Fr/2-side*.45,Fr/2+side*.45].map(n=>Math.max(200,n));
+  // at racing speed the car has the grip and pull to run 106-110 mph down the straights and 82-86 through the turns;
+  // both fade out below 70 mph, so launching and pit road stay easy to handle
+  const sp=Math.hypot(vel,v);
+  const cap=load.map((n,i)=>{const t=temp[i],heat=t<170?.9+.1*Math.max(0,Math.min(1,(t-110)/60)):1-Math.min(.2,Math.max(0,t-245)*.0022);
+    return n*(off?.6:i<2?1.48:1.52)*(1-.18*(n/3800-1))*heat*(1-.12*wear[i])});
+  const Cf=cap[0]+cap[1],Cr=cap[2]+cap[3];
+  let drive=0,bf=0,br=0,rearGrip=1;lock=rearLock=false;
+  // spun and dragged backwards in gear the engine stalls; stop, then hold the gas to crank it
+  if(loose&&u<-4&&!stalled){stalled=true;crank=0;if(e.me)say('Engine stalled. Stop, then hold the gas.')}
+  if(stalled){rpm=0;if(sp<3&&e.go){crank+=dt;if(crank>.8)stalled=false}else crank=0}
+  pit=e.lim; // with the setting on it works by itself on pit road, throttle only
+  if(gas&&!stalled&&shiftT<=0&&rpm<REDLINE&&!(pit&&u>15.6)){const tq=488*(1-((rpm-3800)/4700)**2); /* 360 lb-ft, 320 hp */drive=tq*GR[gear]*FINAL/TIRE*thr*e.pow;
+    if(drive>Cr*.9){drive=Cr*.75;rearGrip=1} /* more than the tyres can take: they spin, and the tail has less to hold with */}
+  if(brake){if(u>.5||u<-.5&&(sp>6||stalled)){const k=e.bias,total=21500*brk,front=total*(.75+.012*k),rear=total-front;
+      lock=u>8&&front>Cf;bf=lock?Cf*.75:Math.min(front,Cf);
+      rearLock=u>8&&rear>Cr;br=rearLock?Cr*.72:Math.min(rear,Cr);if(rearLock)rearGrip=Math.min(rearGrip,.4)}
+    else if(u>-6&&!(e.me&&inMyStall())&&!stalled)drive=-3500*brk;else if(e.me&&inMyStall())vel=0}
+  // too low a gear for the speed: the engine drags the rear tyres
+  const revs=rpmAt(gear)-REDLINE;
+  if(revs>0&&shiftT<=0&&!stalled){const drag=Math.min(Cr*.8,revs*4);br+=drag;if(drag>Cr*.5)rearGrip=Math.min(rearGrip,.5)}
+  const Fxr=drive-br*Math.sign(u),Fxf=-bf*Math.sign(u);
+  const aero=e.aero,
+    ragged=aero>.05?Math.max(0,au-(98-3-5*aero)/2.237)*3200:0; // torn bodywork will not let the car past this
+  const res=(.26*u*u+240+ragged+(off?2600:0)+(gas?0:rpm*.25))*Math.sign(u)*Math.min(1,au);
+  // +.003 rad is the pull from right-side stagger
+  let del=(steer*e.lock-e.offset*PI/180)/e.ratio+(.003-.026*e.bend)*Math.min(1,au/10);
+  const af=Math.atan2(v+A*r,Math.max(au,6))-del,ar=Math.atan2(v-B*r,Math.max(au,6));
+  const curve=a=>-Math.sin(1.55*Math.atan(5.5*a));
+  const circle=(fx,c,min)=>Math.sqrt(Math.max(min,1-(fx/c)**2));
+  const over=u>8?Math.max(0,Math.abs(af)-.26):0; // fronts past their best slip angle
+  if(!loose&&u>14&&Math.abs(ar)>.36)loose=true; // stepped out too far on your own
+  hold=loose?(spinT>0?.5:.85):Math.min(1,hold+.5*dt); // the grip takes a second to come back after a slide
+  const front=loose?.9:1; // flat-spotting sideways, the fronts give up some too
+  const Fyf=front*Cf*curve(af)*circle(Fxf,Cf,.1)*(lock?.35:1)*(1-Math.min(.25,over*1.4)),Fyr=Cr*curve(ar)*circle(Fxr,Cr,.1)*rearGrip*hold;if(spinT>0)spinT-=dt;
+  if(loose&&(sp<4||vel>8&&Math.abs(ar)<.05&&Math.abs(r)<.45))loose=false; // gathered up, or nearly stopped
+  const f0=frame(s),gs=G*Math.sin(b),nf=f0.nx*Math.cos(h)-f0.nz*Math.sin(h),nl=-f0.nx*Math.sin(h)-f0.nz*Math.cos(h);
+  const Fx=Fxr+Fxf-res;axF+=(Fx/M-axF)*Math.min(1,dt*4);
+  slip=u>8?Math.max(lock||rearLock||rearGrip<.9?.2:0,Math.abs(af),Math.abs(ar)):0;
+  if(sp>6||loose&&sp>1.2){
+    vel-=Math.min(.25,over)*9*dt; // scrubbing speed
+    vel+=((Fx-Fyf*Math.sin(del))/M+v*r-gs*nf)*dt;
+    v+=((Fyf*Math.cos(del)+Fyr)/M-u*r-gs*nl)*dt;
+    r+=(A*Fyf*Math.cos(del)-B*Fyr)/2600*dt;
+  }else{vel+=(Fx/M-gs*nf)*dt;v=0;r=vel*Math.tan(del)/L}
+  // tire temps: sliding and pedal work add heat, air removes it
+  for(let i=0;i<4;i++){const a=i<2?af:ar,fx=i<2?Fxf:Fxr;
+    const P=u>6?Math.abs(cap[i]*.67*curve(a)*u*Math.sin(a))+Math.abs(fx*u)*.004:0;
+    temp[i]=Math.min(330,temp[i]+(P*(i<2?1+over*(i===1?9:5):1)*.00024+Math.abs(u)*.13-.06*(temp[i]-80))*dt);wear[i]=Math.min(1,wear[i]+P*dt/7e7)}
+  h+=r*dt;
+  x+=(Math.cos(h)*vel-Math.sin(h)*v)*Math.cos(b)*dt;z-=(Math.sin(h)*vel+Math.cos(h)*v)*Math.cos(b)*dt;
+}
 function step(dt){
-  const M=1542,G=9.81,A=1.35,B=1.45,L=A+B;let{s,d}=locate(x,z);
+  const M=1520,G=9.81,A=1.35,B=1.45,L=A+B;let{s,d}=locate(x,z);
   // keyboard pedals ramp so taps can feather them; a gamepad gives true analog input
   const pad=activePad();
   const dz=opt.dead/100,ax=pad&&Math.abs(pad.axes[0])>dz?Math.sign(pad.axes[0])*Math.pow(Math.min(1,(Math.abs(pad.axes[0])-dz)/(1-dz)),1.5):0,pg=pad&&pad.buttons[opt.pad.w]?pad.buttons[opt.pad.w].value:0,pb=pad&&pad.buttons[opt.pad.s]?pad.buttons[opt.pad.s].value:0;
@@ -1467,77 +1569,17 @@ function step(dt){
   const sens=opt.sens/100,want=ax?-ax*sens:(keys.a?1:0)-(keys.d?1:0);
   steer+=(Math.max(-1,Math.min(1,want))-steer)*Math.min(1,dt*(ax?12:3.5)*(sens<1?1-(1-sens)*.9:sens)*(ax?1:12/opt.ratio)); // speed: 55% at the 50 setting, 100% at 100
   if(dqOut||result){vel=v=r=0;thr=0;rpm=IDLE;lapT+=dt;traffic(dt);incStep(dt);return}
-  if(!auto&&opt.autoPit)tryAuto();
-  if(auto){autoStep(dt);return}
   if(service){vel=v=r=0;thr=0;rpm=IDLE;pitStep(dt);lapT+=dt;traffic(dt);return}
-  shiftT-=dt;
-  rpm=Math.min(REDLINE,Math.max(IDLE,rpmAt(gear),gas&&gear===1?3200:0));
-  if(!manual&&shiftT<=0){
-    // behind the pace car it works up to 4th early and holds it, through the green until the revs come up
-    const slow=!pit&&(caution.on||session==='race'&&raceState!=='green');
-    if(slow)rolling=true;else if(pit||rpm>SHIFT_DOWN||Math.abs(vel)<10)rolling=false;
-    const up=slow?Math.abs(vel)>[0,6,9,13][gear]:rpm>=SHIFT_UP,down=rpm<(rolling?[0,0,1200,1400,1800][gear]:SHIFT_DOWN);
-    if(gear<4&&up)shift(gear+1);else if(gear>1&&down)shift(gear-1)}
-  const off=d<-13&&!onPit(x,z),b=d>-8?bank(s):0,u=vel,au=Math.abs(u);
-  // loads: banking presses the car down, pedals move weight front/rear, cornering moves it sideways
-  const gn=G*Math.cos(b)+Math.max(0,u*r)*Math.sin(b),long=M*axF*.55/L,side=M*(latF+=(u*r-latF)*Math.min(1,dt*5))*.55/1.6;
-  const Ff=M*gn*B/L-long,Fr=M*gn*A/L+long;
-  const load=[Ff/2-side*.55,Ff/2+side*.55,Fr/2-side*.45,Fr/2+side*.45].map(n=>Math.max(200,n));
-  // at racing speed the car has the grip and pull to run 106-110 mph down the straights and 82-86 through the turns;
-  // both fade out below 70 mph, so launching and pit road stay easy to handle
-  const sp=Math.hypot(vel,v);
-  const cap=load.map((n,i)=>{const t=temp[i],heat=t<150?.96:1-Math.min(.2,Math.max(0,t-235)*.0022);
-    return n*(off?.6:i<2?1.18:1.22)*(1-.18*(n/3800-1))*heat*(1-.12*wear[i])});
-  const Cf=cap[0]+cap[1],Cr=cap[2]+cap[3];
-  let drive=0,bf=0,br=0;
-  if(gas&&shiftT<=0&&rpm<REDLINE&&!(pit&&u>15.6)){const tq=430*(1-((rpm-4600)/5800)**2);drive=Math.min(tq*GR[gear]*FINAL/TIRE,Cr*.78)*thr*power()}
-  lock=false;let rearGrip=1;
-  if(pit&&u>16){bf=br=2500}
-  if(brake){if(u>.5||u<-.5&&sp>6){const k=opt.bias-56,dem=9200*brk*(1+.06*k);lock=u>8&&dem>Cf*(.95-.25*Math.abs(steer));bf=Math.min(dem,Cf*(lock?.75:.95));br=Math.min(5800*brk*(1-.07*k),Cr*(.82-.035*k));
-    if(u>12&&brk>.15&&Math.abs(steer)>.04)rearGrip=Math.max(.65,1-(.12-k*.03)*brk); // trail braking helps the car turn
-    if(u>8&&k<-1.5&&brk>.8&&Math.abs(steer)>.05)rearGrip=Math.min(rearGrip,Math.max(.45,1+(k+1.5)*.2))} /* too much rear bias: the back end locks and steps out */else if(u>-6&&!inMyStall())drive=-3500*brk;else if(inMyStall())vel=0}
-  const Fxr=drive-br*Math.sign(u),Fxf=-bf*Math.sign(u);
-  const aero=Math.min(1,.55*zdmg.front+.45*bend.rf+.2*zdmg.rear+.1*(zdmg.left+zdmg.right)),
-    ragged=aero>.05?Math.max(0,au-(98-3-5*aero)/2.237)*3200:0; // torn bodywork will not let the car past this
-  const res=(.26*u*u+240+ragged+(off?2600:0)+(gas?0:rpm*.25))*Math.sign(u)*Math.min(1,au);
-  // +.003 rad is the pull from right-side stagger
-  let del=(steer*lockAngle()-opt.offset*PI/180)/opt.ratio+(.003-.026*bend.rf)*Math.min(1,au/10);
-  // keyboard: a held key can't turn the front tires far past their grip, so a push stays catchable
-  if(!ax&&u>6&&!loose){const flow=Math.atan2(v+A*r,au),reach={10:.28,12:.24,14:.21,16:.19}[opt.ratio];del=Math.max(flow-reach,Math.min(flow+reach,del))}
-  const af=Math.atan2(v+A*r,Math.max(au,6))-del,ar=Math.atan2(v-B*r,Math.max(au,6));
-  const curve=a=>-Math.sin(1.55*Math.atan(5.5*a));
-  const circle=(fx,c,min)=>Math.sqrt(Math.max(min,1-(fx/c)**2));
-  const over=u>8?Math.max(0,Math.abs(af)-.26):0; // fronts past their best slip angle
-  if(!loose&&!pit&&u>14&&Math.abs(ar)>.36)loose=true; // stepped out too far on your own
-  hold=loose?(spinT>0?.5:.85):Math.min(1,hold+.5*dt); // the grip takes a second to come back after a slide
-  const front=loose?.9:1; // flat-spotting sideways, the fronts give up some too
-  const Fyf=front*Cf*curve(af)*circle(Fxf,Cf,.55)*(lock?.35:1)*(1-Math.min(.25,over*1.4)),Fyr=Cr*curve(ar)*circle(Fxr,Cr,.3)*rearGrip*hold;if(spinT>0)spinT-=dt;
-  if(loose&&(sp<4||vel>8&&Math.abs(ar)<.05&&Math.abs(r)<.45))loose=false; // gathered up, or nearly stopped
-  const f0=frame(s),gs=G*Math.sin(b),nf=f0.nx*Math.cos(h)-f0.nz*Math.sin(h),nl=-f0.nx*Math.sin(h)-f0.nz*Math.cos(h);
-  const Fx=Fxr+Fxf-res;axF+=(Fx/M-axF)*Math.min(1,dt*4);
-  slip=u>8?Math.max(lock||rearGrip<.9?.2:0,Math.abs(af),Math.abs(ar)):0;
-  if(sp>6||loose&&sp>1.2){
-    vel-=Math.min(.25,over)*9*dt; // scrubbing speed
-    vel+=((Fx-Fyf*Math.sin(del))/M+v*r-gs*nf)*dt;
-    v+=((Fyf*Math.cos(del)+Fyr)/M-u*r-gs*nl)*dt;
-    r+=(A*Fyf*Math.cos(del)-B*Fyr)/2600*dt;
-  }else{vel+=(Fx/M-gs*nf)*dt;v=0;r=vel*Math.tan(del)/L}
-  // tire temps: sliding and pedal work add heat, air removes it
-  for(let i=0;i<4;i++){const a=i<2?af:ar,fx=i<2?Fxf:Fxr;
-    const P=u>6?Math.abs(cap[i]*.67*curve(a)*u*Math.sin(a))+Math.abs(fx*u)*.004:0;
-    temp[i]=Math.min(330,temp[i]+(P*(i<2?1+over*(i===1?9:5):1)*.0007-.06*(temp[i]-80))*dt);wear[i]=Math.min(1,wear[i]+P*dt/1e7)}
-  h+=r*dt;
-  x+=(Math.cos(h)*vel-Math.sin(h)*v)*Math.cos(b)*dt;z-=(Math.sin(h)*vel+Math.cos(h)*v)*Math.cos(b)*dt;
+  carStep(dt,{me:true,gas,brake,go:keys.w+thr>.5,inPit,slow:!inPit&&(caution.on||session==='race'&&raceState!=='green'),lim:opt.limiter&&inPit,
+    lock:lockAngle(),offset:opt.offset,ratio:opt.ratio,bias:opt.bias-52,pow:power(),bend:bend.rf,
+    aero:Math.min(1,.55*zdmg.front+.45*bend.rf+.2*zdmg.rear+.1*(zdmg.left+zdmg.right))});
   ({s,d}=locate(x,z));
   wallStep(dt);pitch*=Math.exp(-4*dt);
-  const min=-W/2-14;({s,d}=locate(x,z));
+  const min=-W/2-26;({s,d}=locate(x,z));
   if(d<min){const f=frame(s),push=min-d;x+=f.nx*push;z+=f.nz*push;
-    // soft edge of the infield: only the part of the motion heading into it is taken away
+    // the infield barrier only stops the motion into it; it sits well clear of the pits, just short of the buildings
     let wx=Math.cos(h)*vel-Math.sin(h)*v,wz=-Math.sin(h)*vel-Math.cos(h)*v;const out=wx*f.nx+wz*f.nz;
-    if(out<0){wx-=out*f.nx;wz-=out*f.nz;
-      // the nose follows the edge too, otherwise the car ends up sliding sideways and spins itself
-      if(!loose&&vel>0&&Math.hypot(wx,wz)>1){const t=Math.atan2(-wz,wx),turn=Math.atan2(Math.sin(t-h),Math.cos(t-h));h+=Math.abs(turn)<.7?turn:Math.sign(turn)*3*dt;r*=1-3*dt}
-      vel=wx*Math.cos(h)-wz*Math.sin(h);v=-wx*Math.sin(h)-wz*Math.cos(h)}}
+    if(out<0){wx-=out*f.nx;wz-=out*f.nz;vel=wx*Math.cos(h)-wz*Math.sin(h);v=-wx*Math.sin(h)-wz*Math.cos(h)}}
   lapT+=dt;traffic(dt);
   if(s>LEN*.4&&s<LEN*.6)half=true;
   if(half&&prevS>LEN-40&&s<40){last=lapT;if(!(session==='qualifying'&&lapDirty))best=best?Math.min(best,last):last;lap++;lapT=0;half=false;onLap()}
@@ -1549,13 +1591,13 @@ function hud(){
   const at=locate(x,z).s;if(sLap!==lap){sLap=lap;split=0}if(!split&&half&&at>=LEN/2&&at<LEN*.7)split=lapT;
   $('pos').innerHTML='<b>POS&nbsp; LAP</b><br>'+(dq?'DQ':session==='online'?'-':(1+live().filter(c=>c.tot>tot).length)+'/'+(live().length+1))+'&nbsp; '+lap+(session==='race'?'/'+raceLaps:'')+'<br><b>LAP TIME</b><br>'+lapT.toFixed(2)+'<br><b>BEST LAP</b><br><span style="color:#4f6">'+fmt(best)+'</span>';
   $('split').style.display=camMode?'block':'none';$('split').innerHTML='<span style="color:#6cf">SPLIT TIME</span><br>'+fmt(split)+'<br>LAST '+fmt(last);
-  $('tires').innerHTML=['LF','RF','LR','RR'].map((n,i)=>{const t=temp[i];return'<span style="color:'+(t<160?'#8cf':t<235?'#5f6':t<270?'#fa3':'#f44')+'">'+n+' '+Math.round(t)+'° '+Math.round(100-wear[i]*100)+'%</span>'}).join('')+'<span>Fuel '+fuel.toFixed(1)+'</span><span>Damage F'+Math.round(zdmg.front*100)+' R'+Math.round(zdmg.rear*100)+' L'+Math.round(zdmg.left*100)+' Rt'+Math.round(zdmg.right*100)+(bend.rf>.05?' RF bent':'')+'</span>'+incidentHud();
+  $('tires').innerHTML=['LF','RF','LR','RR'].map((n,i)=>{const t=temp[i];return'<span style="color:'+(t<170?'#8cf':t<235?'#5f6':t<270?'#fa3':'#f44')+'">'+n+' '+Math.round(t)+'° '+Math.round(100-wear[i]*100)+'%</span>'}).join('')+'<span>Fuel '+fuel.toFixed(1)+'</span><span>Damage F'+Math.round(zdmg.front*100)+' R'+Math.round(zdmg.rear*100)+' L'+Math.round(zdmg.left*100)+' Rt'+Math.round(zdmg.right*100)+(bend.rf>.05?' RF bent':'')+'</span>'+incidentHud();
   pitHud();
   const g=$('rev').getContext('2d');g.clearRect(0,0,200,130);g.textAlign='center';g.font='italic bold 13px Arial';
   for(let i=0;i<24;i++){g.strokeStyle=i/24*8000<rpm?(i<15?'#3e4':i<20?'#fd2':'#f33'):'#333';g.lineWidth=13;g.beginPath();g.arc(100,105,68,PI*(1+i/24),PI*(1+(i+.75)/24));g.stroke()}
   g.fillStyle='#fd2';for(let i=0;i<=8;i++)g.fillText(i,100-88*Math.cos(PI*i/8),108-88*Math.sin(PI*i/8));
   g.fillStyle='#000a';g.fillRect(52,66,96,60);g.fillStyle=speedColor();g.font='italic 900 28px Arial';g.fillText(Math.round(Math.abs(vel)*2.23694),100,96);
-  g.font='bold 12px Arial';g.fillText('MPH',100,110);g.fillStyle=rpm>=7200?'#f33':'#fd2';g.fillText((vel<-.3?'R':gear)+(manual?' MAN':' AUTO')+(pit?' PIT':'')+(lock?' LOCK':''),100,123);
+  g.font='bold 12px Arial';g.fillText('MPH',100,110);g.fillStyle=rpm>=7200?'#f33':'#fd2';g.fillText((vel<-.3?'R':gear)+(manual?' MAN':' AUTO')+(pit?' PIT':'')+(stalled?' STALL':'')+(lock||rearLock?' LOCK':''),100,123);
   const m=$('map').getContext('2d'),P=(s,d=0)=>{const f=frame(s);return[60+(f.x+f.nx*d)*.42,35+(f.z+f.nz*d)*.42]};
   m.clearRect(0,0,120,70);m.strokeStyle='#eee';m.lineWidth=5;m.beginPath();for(let i=0;i<=60;i++)m.lineTo(...P(i/60*LEN));m.stroke();
   const dot=(s,c,r)=>{m.fillStyle=c;const[a,b]=P(s);m.fillRect(a-r,b-r,r*2,r*2)};for(const c of live())dot(c.s,'#d22',2);dot(at,'#fd2',3.5);
@@ -1599,7 +1641,7 @@ function gamepad(now){
     if(hit(0)&&i>=0)list[i].click();
     if(hit(1))pause(false);
   }else{
-    for(const a of['up','down','camera','pit','reset','manual','tires','repair','caution'])if(is(a))act(a);
+    for(const a of['up','down','camera','reset','manual','tires','repair','caution'])if(is(a))act(a);
     if(now>buzz&&(lock||slip>.09)&&p.vibrationActuator){buzz=now+100;
       p.vibrationActuator.playEffect('dual-rumble',{duration:110,strongMagnitude:lock?.8:0,weakMagnitude:Math.min(1,slip*5)}).catch(()=>{})}
   }
@@ -1651,7 +1693,7 @@ function loop(now){
   if(ac){const t=ac.currentTime;
     o1.playbackRate.setTargetAtTime(Math.max(1300,rpm)/5600,t,.03);
     filt.frequency.setTargetAtTime(700+rpm*.35+thr*1800,t,.05);
-    vol.gain.setTargetAtTime(.2+.18*thr,t,.03)}
+    vol.gain.setTargetAtTime(stalled?0:.2+.18*thr,t,.03)}
   if(sq)sq.gain.setTargetAtTime(Math.min(.35,Math.max(0,slip-.07)*3),ac.currentTime,.05);
   draw();
   put(now2);
