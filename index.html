@@ -2,14 +2,16 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>MEAN STREAK: Street Stock Racing</title>
 <meta name="claude:search" content="MEAN STREAK: Street Stock Racing is a retro 3D short-track stock car racing game with late-1990s console visuals. Drive practice, qualifying and races against AI, paint your car in the garage, or join an online room with friends.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <!-- opened from an iPhone Home Screen icon, run with no browser bars -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mean Streak">
 <style>
-:root{--u:min(1cqw,1.3333cqh);box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+:root{--u:min(1cqw,1.3333cqh);box-sizing:border-box;padding:env(safe-area-inset-top,0) var(--side,0px) env(safe-area-inset-bottom,0)}
+/* phones held sideways: black bars so the camera cutout never covers the game */
+@media(orientation:landscape) and (min-aspect-ratio:9/5){:root.phone{--side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px),44px)}}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none}
 @media(display-mode:standalone){html{height:100vh}}
 body{display:grid;place-items:center;container-type:size;font-family:"Arial Narrow",Arial,sans-serif;color:#fff}
@@ -39,7 +41,7 @@ b{color:#ffd21f}
 #settings table{width:100%;border-spacing:calc(.6*var(--u))}#settings td button{width:100%;padding:calc(.4*var(--u))}
 #settings :focus{outline:calc(.5*var(--u)) solid #ffd21f}
 #stage.menu>:is(#pos,#split,#rev,#map,#tires,#spot,#flag,#pitbox,#incident,#results,#skip){display:none!important}
-#pad{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0);z-index:40;display:none;justify-content:space-between;align-items:flex-end;padding:12px calc(12px + env(safe-area-inset-right,0px)) 12px calc(12px + env(safe-area-inset-left,0px));pointer-events:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pad{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0);z-index:40;display:none;justify-content:space-between;align-items:flex-end;padding:12px calc(12px + max(var(--side,0px),env(safe-area-inset-right,0px))) 12px calc(12px + max(var(--side,0px),env(safe-area-inset-left,0px)));pointer-events:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #pad>div{display:flex;gap:10px}
 #pad button{width:clamp(56px,19vmin,104px);height:clamp(56px,19vmin,104px);border-radius:14px;font:bold clamp(14px,4.5vmin,24px) Arial,sans-serif;color:#fff;background:#0006;border:2px solid #fffa;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
 #pad button.on{background:#b3161bcc;border-color:#ffd21f}
@@ -1267,9 +1269,15 @@ const bus={};let crowdGain;
 const level=k=>(opt.vol[k]/100)**1.5;
 for(const n of[10,12,14,16]){const b=document.createElement('button');b.textContent=n+':1';b.dataset.ratio=n;b.title='Lower = Faster turn-in / Higher = Smoother & saves RF tire';b.onclick=()=>{opt.ratio=n;applySettings()};$('ratios').appendChild(b)}
 function fsNow(){return document.fullscreenElement||document.webkitFullscreenElement}
+// a phone is a touch screen with a short side under 600 points; desktops and tablets are left alone
+const isPhone=typeof matchMedia==='function'&&typeof screen!=='undefined'&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
+if(isPhone)document.documentElement.classList.add('phone');
 // native fills the window (the whole screen in fullscreen) pixel for pixel
 function sizeView(){
-  const low=opt.res==='320',native=low||opt.res==='native',dpr=window.devicePixelRatio||1,nw=Math.round(window.innerWidth*dpr)||960,nh=Math.round(window.innerHeight*dpr)||720,
+  if($('stage').classList)$('stage').classList.toggle('wide',opt.res==='320'||opt.res==='native');
+  const low=opt.res==='320',native=low||opt.res==='native',dpr=window.devicePixelRatio||1,
+    // on a phone the picture is the space between the black bars, not the whole window
+    nw=Math.round((isPhone&&$('stage').clientWidth||window.innerWidth)*dpr)||960,nh=Math.round((isPhone&&$('stage').clientHeight||window.innerHeight)*dpr)||720,
     w=native?nw:opt.res==='360'?560:+opt.res,h=native?nh:w*.75;
   ren.setSize(w,h,false);ren.domElement.style.imageRendering=low||opt.res==='640'?'pixelated':'auto';
   if($('stage').classList)$('stage').classList.toggle('wide',native);cam.aspect=w/h;cam.updateProjectionMatrix();
@@ -1277,6 +1285,7 @@ function sizeView(){
   if(o)o.textContent='Native ('+nw+'×'+nh+')';
 }
 addEventListener('resize',sizeView);
+if(isPhone&&typeof ResizeObserver==='function')new ResizeObserver(()=>sizeView()).observe($('stage'));
 function applySettings(){
   for(const k in bus)bus[k].gain.value=level(k);
   sizeView();
@@ -1435,6 +1444,10 @@ $('pad').onpointermove=e=>{if(fingers.has(e.pointerId)){fingers.set(e.pointerId,
 $('pad').oncontextmenu=e=>e.preventDefault();
 for(const type of['pointerup','pointercancel'])addEventListener(type,e=>{if(fingers.delete(e.pointerId))touchSync()});
 $('tPause').onclick=()=>pause(true);
+// holding one thumb and tapping the other reads as a zoom on iPhone: swallow those gestures
+for(const type of['gesturestart','gesturechange','dblclick'])addEventListener(type,e=>e.preventDefault(),{passive:false});
+for(const type of['touchstart','touchmove','touchend'])addEventListener(type,e=>{
+  if(touchShown&&e.cancelable&&!(e.target.closest&&e.target.closest('button:not([data-k]),input,select')))e.preventDefault()},{passive:false});
 let touchShown=null;
 function touchUi(){
   const show=!!(opt.touch&&started&&!paused&&!result);if(show===touchShown)return;touchShown=show;
