@@ -95,7 +95,7 @@ b{color:#ffd21f}
 @media(orientation:portrait){#stage.touch #rev{bottom:20%}}
 </style></head><body>
 <div id="stage" class="menu">
-<div id="ver">v0.14.3 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
+<div id="ver">v0.15.0 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
 <div class="box" id="spot"></div>
 <div class="box" id="flag"></div><div class="box" id="pitbox"><div id="pitTime"></div><button id="pitT"></button> <button id="pitR"></button></div><div id="incident" role="status"></div><button id="skip"></button>
 <div id="msg"><div><strong>MEAN STREAK</strong><em>Street Stock Racing</em><br><span id="hint">Click anywhere to turn on sound</span></div>
@@ -149,7 +149,8 @@ b{color:#ffd21f}
 <div id="calInfo"></div></div>
 <label>Touch steering<button id="tSteer">Wheel</button></label>
 <label>Touch throttle ramp (to full) <span id="rampNum"></span><input type="range" id="ramp" min="100" max="1500" step="100" aria-label="Touch throttle ramp time in milliseconds"></label>
-<h2>Controls</h2><label>Steering sensitivity (keyboard and controller) <span id="sensNum"></span><input type="range" id="sens" min="50" max="150" step="10"></label><label>Steering angle (wheel rotation, lock to lock) <span id="rotNum"></span><input type="range" id="rot" min="90" max="1080" step="10"></label><label>Stick dead zone (controller) <span id="deadNum"></span><input type="range" id="dead" min="0" max="40" step="5"></label><div>Select a box, then press the new key or button. Esc cancels.</div>
+<h2>Controls</h2><label>Stick smoothing (controller) <span id="smoothNum"></span><input type="range" id="smooth" min="0" max="250" step="10" aria-label="Stick smoothing in milliseconds"></label>
+<label>Steering sensitivity (lower = gentler near center) <span id="sensNum"></span><input type="range" id="sens" min="50" max="150" step="10"></label><label>Steering angle (wheel rotation, lock to lock) <span id="rotNum"></span><input type="range" id="rot" min="90" max="1080" step="10"></label><label>Stick dead zone (controller) <span id="deadNum"></span><input type="range" id="dead" min="0" max="40" step="5"></label><div>Select a box, then press the new key or button. Esc cancels.</div>
 <table><thead><tr><th align="left">Action</th><th>Key</th><th>Second key</th><th>Xbox</th></tr></thead><tbody id="binds"></tbody></table>
 <p><button id="defaults">Restore default controls</button></p>
 <p><button id="done">Done</button></p></div>
@@ -1277,7 +1278,7 @@ function v8Voice(dest){
   src.connect(sh);sh.connect(body);body.connect(bark);bark.connect(lp);lp.connect(dest);src.start(0,Math.random()*.5);
   return{src,lp};
 }
-const opt={wheel:true,ramp:700,bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
+const opt={smooth:90,wheel:true,ramp:700,bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
 try{const s=JSON.parse(localStorage.getItem('sn-settings'));if(s){if(s.biasV!==2){delete s.bias;delete s.biasV} /* old 52-62 range */
   Object.assign(opt,s,{vol:Object.assign(opt.vol,s.vol)})}}catch(e){}
 if(!opt.cal||!opt.cal.steer)opt.cal=null;
@@ -1419,6 +1420,7 @@ function applySettings(){
   WOB.value=opt.wobble?1:0;if(![10,12,14,16].includes(opt.ratio))opt.ratio=12;
   opt.bias=Number.isFinite(+opt.bias)?Math.max(50,Math.min(56,+opt.bias)):52;$('bias').value=opt.bias;$('biasNum').textContent=(+opt.bias).toFixed(1)+'% front';
   opt.offset=Math.max(-15,Math.min(15,Math.round(+opt.offset)||0));$('off').value=opt.offset;$('offNum').textContent=opt.offset?Math.abs(opt.offset)+'° '+(opt.offset>0?'right':'left'):'0°';for(const b of $('ratios').children||[])b.setAttribute&&b.setAttribute('aria-pressed',+b.dataset.ratio===opt.ratio);opt.rot=Math.max(90,Math.min(1080,+opt.rot||360));$('rot').value=opt.rot;$('rotNum').textContent=opt.rot+'°';opt.sens=Math.max(50,Math.min(150,+opt.sens||100));$('sens').value=opt.sens;$('sensNum').textContent=opt.sens+'%';opt.dead=Number.isFinite(+opt.dead)?Math.max(0,Math.min(40,+opt.dead)):10;$('dead').value=opt.dead;$('deadNum').textContent=opt.dead+'%';$('session').value=opt.from;$('mins').value=opt.mins;$('laps').value=opt.laps;scenery.visible=opt.scenery;$('scene').textContent=opt.scenery?'On':'Off';manual=opt.manual;$('limOpt').textContent=opt.limiter?'On':'Off';
+  opt.smooth=Math.max(0,Math.min(250,Number.isFinite(+opt.smooth)?+opt.smooth:90));$('smooth').value=opt.smooth;$('smoothNum').textContent=opt.smooth+' ms';
   opt.ramp=Math.max(100,Math.min(1500,+opt.ramp||700));$('ramp').value=opt.ramp;$('rampNum').textContent=(opt.ramp/1000).toFixed(1)+' s';
   $('tSteer').textContent=opt.wheel?'Wheel':'Arrows';if($('pad').classList)$('pad').classList.toggle('wheel',!!opt.wheel);
   $('res').value=opt.res;$('wobble').textContent=opt.wobble?'On':'Off';$('touchBtn').textContent=opt.touch?'On':'Off';if($('stage').classList)$('stage').classList.toggle('touch',!!opt.touch);$('fpsBtn').textContent=opt.fps?'On':'Off';$('fps').style.display=opt.fps?'block':'none';$('shifting').textContent=manual?'Manual':'Automatic';$('trans').textContent='Shifting: '+(manual?'manual':'automatic');
@@ -1597,6 +1599,7 @@ $('twheel').onpointerdown=e=>{e.preventDefault();e.stopPropagation();if(wheelTou
 $('twheel').onpointermove=e=>{if(e.pointerId===wheelTouch.id)wheelSet(Math.max(-1,Math.min(1,(e.clientX-wheelTouch.x0)/($('twheel').clientWidth*.45||70))))};
 $('twheel').onpointerup=$('twheel').onpointercancel=$('twheel').onlostpointercapture=e=>{if(e.pointerId===wheelTouch.id)wheelEnd()};
 $('tSteer').onclick=()=>{opt.wheel=!opt.wheel;wheelEnd();applySettings()};
+$('smooth').oninput=()=>{opt.smooth=+$('smooth').value;applySettings()};
 $('ramp').oninput=()=>{opt.ramp=+$('ramp').value;applySettings()};
 // the gear buttons put the box in manual on first use, then shift
 for(const b of document.querySelectorAll('#pad button[data-shift]')){
@@ -1701,8 +1704,11 @@ function step(dt){
   brk+=(Math.max(keys.s?1:0,pb)-brk)*Math.min(1,dt*(analog.br?40:keys.s?5:12));
   const gas=thr>.05,brake=brk>.05;
   // sensitivity: how fast the wheel turns; above 100% a stick also reaches full lock sooner
-  const sens=opt.sens/100,want=ax?-ax*sens:(keys.a?1:0)-(keys.d?1:0);
-  steer+=(Math.max(-1,Math.min(1,want))-steer)*Math.min(1,dt*(analog.st?40:3.5)*(sens<1?1-(1-sens)*.9:sens)*(analog.st?1:12/opt.ratio)); // speed: 55% at the 50 setting, 100% at 100
+  const sens=opt.sens/100,stick=!!pad&&analog.st&&wheelTouch.id===null,
+    // on a thumbstick, sensitivity under 100% softens the middle and still reaches full lock at the edge
+    turn=stick?Math.sign(ax)*Math.abs(ax)**(1+Math.max(0,1-sens)*2)*Math.max(1,sens):ax*sens,
+    want=ax?-turn:(keys.a?1:0)-(keys.d?1:0);
+  steer+=(Math.max(-1,Math.min(1,want))-steer)*Math.min(1,stick?dt*1000/Math.max(25,opt.smooth):dt*(analog.st?40:3.5)*(sens<1?1-(1-sens)*.9:sens)*(analog.st?1:12/opt.ratio)); // speed: 55% at the 50 setting, 100% at 100
   if(dqOut||result){vel=v=r=0;thr=0;rpm=IDLE;lapT+=dt;traffic(dt);incStep(dt);return}
   if(service){vel=v=r=0;thr=0;rpm=IDLE;pitStep(dt);lapT+=dt;traffic(dt);return}
   carStep(dt,{me:true,gas,brake,go:keys.w+thr>.5,inPit,slow:!inPit&&(caution.on||session==='race'&&raceState!=='green'),lim:opt.limiter&&inPit,
