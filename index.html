@@ -52,6 +52,8 @@ b{color:#ffd21f}
 #pad button{width:clamp(56px,19vmin,104px);height:clamp(56px,19vmin,104px);border-radius:14px;font:bold clamp(14px,4.5vmin,24px) Arial,sans-serif;color:#fff;background:#0006;border:2px solid #fffa;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
 #pad>div.pedals{display:grid;grid-template-columns:auto auto}
 #pad button[data-shift]{height:clamp(44px,13vmin,72px);font-size:clamp(12px,3.6vmin,18px)}
+#twheel{width:clamp(120px,35vmin,190px);height:clamp(120px,35vmin,190px);pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}#twheel svg{width:100%;height:100%;display:block;pointer-events:none}
+#pad:not(.wheel)>#twheel,#pad.wheel>div.arrows{display:none}
 #pad button.on{background:#b3161bcc;border-color:#ffd21f}
 #tPause{display:none;position:absolute;right:2%;top:40%;z-index:40;width:44px;height:44px;border-radius:10px;font:bold 16px Arial,sans-serif;color:#fff;background:#0006;border:2px solid #fffa;touch-action:none}
 #tires{left:4%;bottom:6%;display:grid;grid-template-columns:auto auto;gap:0 calc(2*var(--u));font-size:calc(2.7*var(--u))}
@@ -93,7 +95,7 @@ b{color:#ffd21f}
 @media(orientation:portrait){#stage.touch #rev{bottom:20%}}
 </style></head><body>
 <div id="stage" class="menu">
-<div id="ver">v0.13.0 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
+<div id="ver">v0.14.3 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
 <div class="box" id="spot"></div>
 <div class="box" id="flag"></div><div class="box" id="pitbox"><div id="pitTime"></div><button id="pitT"></button> <button id="pitR"></button></div><div id="incident" role="status"></div><button id="skip"></button>
 <div id="msg"><div><strong>MEAN STREAK</strong><em>Street Stock Racing</em><br><span id="hint">Click anywhere to turn on sound</span></div>
@@ -145,12 +147,14 @@ b{color:#ffd21f}
 <div class="bar"><span>Throttle</span><i><u id="calTh"></u></i><em id="calThN"></em></div>
 <div class="bar"><span>Brake</span><i><u id="calBr"></u></i><em id="calBrN"></em></div>
 <div id="calInfo"></div></div>
+<label>Touch steering<button id="tSteer">Wheel</button></label>
+<label>Touch throttle ramp (to full) <span id="rampNum"></span><input type="range" id="ramp" min="100" max="1500" step="100" aria-label="Touch throttle ramp time in milliseconds"></label>
 <h2>Controls</h2><label>Steering sensitivity (keyboard and controller) <span id="sensNum"></span><input type="range" id="sens" min="50" max="150" step="10"></label><label>Steering angle (wheel rotation, lock to lock) <span id="rotNum"></span><input type="range" id="rot" min="90" max="1080" step="10"></label><label>Stick dead zone (controller) <span id="deadNum"></span><input type="range" id="dead" min="0" max="40" step="5"></label><div>Select a box, then press the new key or button. Esc cancels.</div>
 <table><thead><tr><th align="left">Action</th><th>Key</th><th>Second key</th><th>Xbox</th></tr></thead><tbody id="binds"></tbody></table>
 <p><button id="defaults">Restore default controls</button></p>
 <p><button id="done">Done</button></p></div>
 </div>
-<div id="pad"><div><button data-k="a" aria-label="Steer left">◀</button><button data-k="d" aria-label="Steer right">▶</button></div><div class="pedals"><button data-shift="-1" aria-label="Shift down">▼ GEAR</button><button data-shift="1" aria-label="Shift up">▲ GEAR</button><button data-k="s">BRAKE</button><button data-k="w">GAS</button></div></div>
+<div id="pad"><div id="twheel" role="slider" aria-label="Steering wheel: slide left or right" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg viewBox="-60 -60 120 120"><circle r="50" fill="#0006" stroke="#fffa" stroke-width="11"/><path d="M-46 4H46M0 4V46" stroke="#fffa" stroke-width="9"/><circle cy="4" r="12" fill="#173283" stroke="#fffa" stroke-width="3"/><path d="M0-56V-45" stroke="#ffd21f" stroke-width="7"/></svg></div><div class="arrows"><button data-k="a" aria-label="Steer left">◀</button><button data-k="d" aria-label="Steer right">▶</button></div><div class="pedals"><button data-shift="-1" aria-label="Shift down">▼ GEAR</button><button data-shift="1" aria-label="Shift up">▲ GEAR</button><button data-k="s">BRAKE</button><button data-k="w">GAS</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),T=THREE,PI=Math.PI;
@@ -1273,7 +1277,7 @@ function v8Voice(dest){
   src.connect(sh);sh.connect(body);body.connect(bark);bark.connect(lp);lp.connect(dest);src.start(0,Math.random()*.5);
   return{src,lp};
 }
-const opt={bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
+const opt={wheel:true,ramp:700,bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
 try{const s=JSON.parse(localStorage.getItem('sn-settings'));if(s){if(s.biasV!==2){delete s.bias;delete s.biasV} /* old 52-62 range */
   Object.assign(opt,s,{vol:Object.assign(opt.vol,s.vol)})}}catch(e){}
 if(!opt.cal||!opt.cal.steer)opt.cal=null;
@@ -1415,6 +1419,8 @@ function applySettings(){
   WOB.value=opt.wobble?1:0;if(![10,12,14,16].includes(opt.ratio))opt.ratio=12;
   opt.bias=Number.isFinite(+opt.bias)?Math.max(50,Math.min(56,+opt.bias)):52;$('bias').value=opt.bias;$('biasNum').textContent=(+opt.bias).toFixed(1)+'% front';
   opt.offset=Math.max(-15,Math.min(15,Math.round(+opt.offset)||0));$('off').value=opt.offset;$('offNum').textContent=opt.offset?Math.abs(opt.offset)+'° '+(opt.offset>0?'right':'left'):'0°';for(const b of $('ratios').children||[])b.setAttribute&&b.setAttribute('aria-pressed',+b.dataset.ratio===opt.ratio);opt.rot=Math.max(90,Math.min(1080,+opt.rot||360));$('rot').value=opt.rot;$('rotNum').textContent=opt.rot+'°';opt.sens=Math.max(50,Math.min(150,+opt.sens||100));$('sens').value=opt.sens;$('sensNum').textContent=opt.sens+'%';opt.dead=Number.isFinite(+opt.dead)?Math.max(0,Math.min(40,+opt.dead)):10;$('dead').value=opt.dead;$('deadNum').textContent=opt.dead+'%';$('session').value=opt.from;$('mins').value=opt.mins;$('laps').value=opt.laps;scenery.visible=opt.scenery;$('scene').textContent=opt.scenery?'On':'Off';manual=opt.manual;$('limOpt').textContent=opt.limiter?'On':'Off';
+  opt.ramp=Math.max(100,Math.min(1500,+opt.ramp||700));$('ramp').value=opt.ramp;$('rampNum').textContent=(opt.ramp/1000).toFixed(1)+' s';
+  $('tSteer').textContent=opt.wheel?'Wheel':'Arrows';if($('pad').classList)$('pad').classList.toggle('wheel',!!opt.wheel);
   $('res').value=opt.res;$('wobble').textContent=opt.wobble?'On':'Off';$('touchBtn').textContent=opt.touch?'On':'Off';if($('stage').classList)$('stage').classList.toggle('touch',!!opt.touch);$('fpsBtn').textContent=opt.fps?'On':'Off';$('fps').style.display=opt.fps?'block':'none';$('shifting').textContent=manual?'Manual':'Automatic';$('trans').textContent='Shifting: '+(manual?'manual':'automatic');
   for(const i of document.querySelectorAll('#settings input[data-vol]'))i.value=opt.vol[i.dataset.vol];
   drawBinds();drawPads();
@@ -1456,7 +1462,7 @@ function showMenu(){
   leaveRoom();closePanel();
   started=false;paused=false;$('pause').style.display='none';$('settings').style.display='none';$('hint').textContent=ac?'':'Click anywhere to turn on sound';$('msg').style.display='flex';$('stage').classList.add('menu');
   for(const k in keys)keys[k]=0;reset();resetPit();car.visible=false;
-  ai.forEach((c,i)=>{c.s=(LEN-i*13)%LEN;c.d=i%2?1.5:-2.5;c.v=30;c.tot=c.s});
+  menuT=0;ai.forEach((c,i)=>{c.s=(LEN-i*22)%LEN;c.lane=c.off=i%2?3:-3;c.d=menuD(c,c.s);c.dd=0;c.v=PROFILE(c.s)*.93;c.tot=c.s}); // spread out, on the track, at speed
   if(ac){ac.resume();vol.gain.value=0;sq.gain.value=0;crowdGain.gain.value=.3}
   $('go').focus();
 }
@@ -1477,8 +1483,26 @@ function passAudio(){
   engines=ai.map((c,i)=>{const g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();g.gain.value=0;g.connect(p);p.connect(out);
     return{...v8Voice(g),g,p,tune:1+(i-3)*.022,dist:0}});
 }
+// the menu is a backdrop: they race and pass in two lanes, without full physics, so nobody ends up in the infield
+let menuT=0;
+const menuD=(c,s)=>lineD(s)*.5+c.lane,
+  clearFor=(c,lane)=>ai.every(o=>{if(o===c||o.lane!==lane&&Math.abs(o.d-menuD({lane},o.s))>3)return true;const g=wrap(o.s-c.s);return g>18||g<-12});
+function menuCars(dt){
+  menuT+=dt;
+  ai.forEach((c,i)=>{
+    // each car's pace drifts, so the order keeps changing
+    let want=PROFILE(c.s)*(.93+.06*Math.sin(menuT*.21+i*2.4));
+    for(const o of ai){const gap=wrap(o.s-c.s);if(o===c||gap<=0||gap>20||Math.abs(o.d-c.d)>3&&o.lane!==c.lane)continue;
+      if(gap<16&&want>o.v&&Math.abs(c.d-menuD(c,c.s))<.5&&clearFor(c,-c.lane))c.lane=-c.lane; // go round
+      else want=Math.min(want,o.v+(gap-10)*.6)}
+    c.v+=Math.max(-12,Math.min(5,Math.max(0,want)-c.v))*dt;
+    c.p=null;c.spinA=0;const before=c.d;
+    c.s=(c.s+c.v*dt*(Math.abs(frame(c.s).nx)>.001?R/(R+c.d):1)+LEN)%LEN;c.tot=c.s;
+    c.off+=Math.max(-2.5*dt,Math.min(2.5*dt,c.lane-c.off));c.d=lineD(c.s)*.5+c.off;c.dd=dt>0?(c.d-before)/dt:0;
+  });
+}
 function menuFrame(dt){
-  traffic(dt);
+  menuCars(dt);
   for(const c of ai){const f=frame(c.s),yaw=Math.atan2(f.nx,f.nz)-Math.atan2(c.dd||0,Math.max(c.v,8));
     settle(c.m,c.s,c.d,yaw)}
   // seat high in the middle of the front grandstand, panning with one car
@@ -1553,7 +1577,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(waiting)e.preventDefault();const c=codeOf(e),a=actionOf(c);held.delete(c);if(a)keys[a]=opt.keys[a].some(k=>held.has(k))?1:0});
 $('binds').onclick=e=>{const b=e.target.closest('button');if(!b)return;waiting={id:b.dataset.act,slot:b.dataset.slot};drawBinds();refocus(waiting.id,waiting.slot);blip(880)};
 $('defaults').onclick=()=>{waiting=null;opt.cal=null;calStop('Calibration cleared.');defaultControls();applySettings()};
-addEventListener('blur',()=>{held.clear();for(const k in keys)keys[k]=0;if(ac)ac.suspend()});
+addEventListener('blur',()=>{wheelEnd();held.clear();for(const k in keys)keys[k]=0;if(ac)ac.suspend()});
 addEventListener('focus',()=>{if(ac&&!paused)ac.resume()});
 // touch controls: each finger is followed, so two can press at once and one can slide from arrow to arrow
 const fingers=new Map(),touchKeys=['a','d','s','w'],touchButtons=[...document.querySelectorAll('#pad button[data-k]')];
@@ -1565,6 +1589,15 @@ const under=e=>{const el=document.elementFromPoint&&document.elementFromPoint(e.
 $('pad').onpointerdown=e=>{e.preventDefault();fingers.set(e.pointerId,under(e));touchSync()};
 $('pad').onpointermove=e=>{if(fingers.has(e.pointerId)){fingers.set(e.pointerId,under(e));touchSync()}};
 $('pad').oncontextmenu=e=>e.preventDefault();
+// touch wheel: slide the thumb sideways from where it landed; let go and it centers
+const wheelTouch={id:null,x0:0,v:0};
+function wheelSet(v){wheelTouch.v=v;const g=$('twheel');if(g.firstElementChild&&g.firstElementChild.style)g.firstElementChild.style.transform='rotate('+v*120+'deg)';if(g.setAttribute)g.setAttribute('aria-valuenow',Math.round(v*100))}
+function wheelEnd(){wheelTouch.id=null;wheelSet(0)}
+$('twheel').onpointerdown=e=>{e.preventDefault();e.stopPropagation();if(wheelTouch.id!==null)return;wheelTouch.id=e.pointerId;wheelTouch.x0=e.clientX;analog.st=true;try{$('twheel').setPointerCapture(e.pointerId)}catch(x){}};
+$('twheel').onpointermove=e=>{if(e.pointerId===wheelTouch.id)wheelSet(Math.max(-1,Math.min(1,(e.clientX-wheelTouch.x0)/($('twheel').clientWidth*.45||70))))};
+$('twheel').onpointerup=$('twheel').onpointercancel=$('twheel').onlostpointercapture=e=>{if(e.pointerId===wheelTouch.id)wheelEnd()};
+$('tSteer').onclick=()=>{opt.wheel=!opt.wheel;wheelEnd();applySettings()};
+$('ramp').oninput=()=>{opt.ramp=+$('ramp').value;applySettings()};
 // the gear buttons put the box in manual on first use, then shift
 for(const b of document.querySelectorAll('#pad button[data-shift]')){
   b.onpointerdown=()=>{b.classList.add('on');if(!manual){opt.manual=true;applySettings()}shift(gear+ +b.dataset.shift)};
@@ -1655,13 +1688,16 @@ function step(dt){
   const M=1520,G=9.81,A=1.35,B=1.45,L=A+B;let{s,d}=locate(x,z);
   // keyboard pedals ramp so taps can feather them; a gamepad gives true analog input
   const pad=activePad();
-  const io=readPad(pad),dz=opt.dead/100,ax=Math.abs(io.x)>dz?Math.sign(io.x)*Math.min(1,(Math.abs(io.x)-dz)/(1-dz)):0,pg=io.gas,pb=io.brk;
+  const io=readPad(pad),dz=opt.dead/100,pg=io.gas,pb=io.brk,
+    ax=wheelTouch.id!==null?wheelTouch.v:Math.abs(io.x)>dz?Math.sign(io.x)*Math.min(1,(Math.abs(io.x)-dz)/(1-dz)):0;
   // whichever was used last sets the response: analog follows your hand, keys and touch still ramp
-  if(!pad)analog.st=analog.th=analog.br=false;
+  if(!pad){analog.th=analog.br=false;if(!(opt.touch&&opt.wheel))analog.st=false}
   if(keys.a||keys.d)analog.st=false;else if(ax)analog.st=true;
   if(keys.w)analog.th=false;else if(pg>.05)analog.th=true;
   if(keys.s)analog.br=false;else if(pb>.05)analog.br=true;
-  thr+=(Math.max(keys.w?1:0,pg)-thr)*Math.min(1,dt*(analog.th?40:keys.w?4:10));
+  // a finger on GAS rolls the throttle on evenly, over the time chosen in Settings
+  if(keys.w&&[...fingers.values()].includes('w'))thr=Math.min(1,thr+dt*1000/opt.ramp);
+  else thr+=(Math.max(keys.w?1:0,pg)-thr)*Math.min(1,dt*(analog.th?40:keys.w?4:10));
   brk+=(Math.max(keys.s?1:0,pb)-brk)*Math.min(1,dt*(analog.br?40:keys.s?5:12));
   const gas=thr>.05,brake=brk>.05;
   // sensitivity: how fast the wheel turns; above 100% a stick also reaches full lock sooner
@@ -1764,7 +1800,7 @@ function loop(now){
   requestAnimationFrame(loop);countFps(now);touchUi();
   gamepad(now);
   if(pending){const k=pending;pending=null;start(k)}
-  const dt=Math.min(.05,(now-then)/1000);then=now;
+  const dt=Math.max(0,Math.min(.05,(now-then)/1000));then=now;
   netFrame(dt);
   if(!started){panel_==='booth'?boothFrame(dt):menuFrame(dt);draw();return}
   if(!paused)for(acc+=dt;acc>=1/120;acc-=1/120){before=grab();step(1/120)}
