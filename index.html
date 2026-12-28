@@ -95,12 +95,12 @@ b{color:#ffd21f}
 @media(orientation:portrait){#stage.touch #rev{bottom:20%}}
 </style></head><body>
 <div id="stage" class="menu">
-<div id="ver">v0.15.0 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
+<div id="ver">v0.17.0 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
 <div class="box" id="spot"></div>
 <div class="box" id="flag"></div><div class="box" id="pitbox"><div id="pitTime"></div><button id="pitT"></button> <button id="pitR"></button></div><div id="incident" role="status"></div><button id="skip"></button>
 <div id="msg"><div><strong>MEAN STREAK</strong><em>Street Stock Racing</em><br><span id="hint">Click anywhere to turn on sound</span></div>
 <div id="menu"><button id="go">Start race</button><button id="paint">Garage</button><button id="multi">Multiplayer</button><button id="opts">Settings</button></div></div>
-<div id="pause"><strong>PAUSED</strong><button id="resume">Resume</button><button id="restart">Restart session</button><button id="skipPause">Skip session</button><button id="view">Change camera</button><button id="trans">Shifting: automatic</button><button id="opts2">Settings</button><button id="quit">Main menu</button><span>Esc to resume</span></div>
+<div id="pause"><strong>PAUSED</strong><button id="resume">Resume</button><button id="restart">Restart session</button><button id="skipPause">Skip session</button><button id="racePause">Start race</button><button id="view">Change camera</button><button id="trans">Shifting: automatic</button><button id="opts2">Settings</button><button id="quit">Main menu</button><span>Esc to resume</span></div>
 <div id="booth" class="side" role="dialog" aria-label="Garage"><h2>Garage</h2>
 <div class="row" id="tabs"><button data-tab="paintTab" aria-pressed="true">Paint</button><button data-tab="setupTab" aria-pressed="false">Car setup</button></div>
 <div id="paintTab">
@@ -120,7 +120,7 @@ b{color:#ffd21f}
 <button id="boothDone">Done</button></div>
 <div id="mp" class="side" role="dialog" aria-label="Multiplayer"><h2>Multiplayer</h2>
 <div id="mpStart"><button id="host">Host Room</button><div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code" autocomplete="off"><button id="join">Join Room</button></div></div>
-<div id="mpRoom"><span>Room code</span><strong id="roomCode"></strong><div id="roster"></div><button id="drive">Drive</button><button id="leave">Leave room</button></div>
+<div id="mpRoom"><span>Room code</span><strong id="roomCode"></strong><div id="roster"></div><button id="drive">Drive</button><button id="raceGo">Start race</button><button id="leave">Leave room</button></div>
 <p id="mpNote" role="status"></p><button id="mpDone">Back</button></div>
 <div id="fps"></div>
 <button id="tPause" aria-label="Pause">II</button>
@@ -133,6 +133,7 @@ b{color:#ffd21f}
 <label>Shifting<button id="shifting">Automatic</button></label>
 <h2>Graphics</h2><label>Resolution<select id="res"><option value="320">PS1 sharp (480×360, fills screen)</option><option value="360">PS1 (560×420, smoothed)</option><option value="640">Retro (640×480)</option><option value="960">High (960×720)</option><option value="native">Native screen</option></select></label>
 <label>PS1 wobble<button id="wobble">Off</button></label>
+<label>Automatic resolution (lowers it if the game runs slow) <span id="autoNum"></span><button id="autoBtn">On</button></label>
 <label>FPS counter<button id="fpsBtn">On</button></label>
 <label>Background scenery<button id="scene">On</button></label>
 <label>Fullscreen<button id="full">Off</button></label><div id="fullNote" role="status"></div>
@@ -804,7 +805,7 @@ function incident(car,sev){
   if(car===mine){
     banner=NAMES[sev];bannerT=3;lapDirty=true;
     if(sev===4)say(damage>.1?"You've got wheel damage.":"Keep it clean, that's 4x.");
-    if(session==='race')for(const warn of[12,15])if(was<warn&&car.inc>=warn&&car.inc<MAX_INCIDENTS)say('Careful. You are at '+car.inc+' of '+MAX_INCIDENTS+' incident points.');
+    if(racing())for(const warn of[12,15])if(was<warn&&car.inc>=warn&&car.inc<MAX_INCIDENTS)say('Careful. You are at '+car.inc+' of '+MAX_INCIDENTS+' incident points.');
   }
   if(session==='race'&&car.inc>=MAX_INCIDENTS)disqualify(car);
 }
@@ -858,8 +859,8 @@ function showResults(){
 }
 function incidentHud(){
   const b=$('incident');b.style.display=bannerT>0&&!result?'block':'none';b.textContent=banner;
-  const n=mine.inc,color=session==='race'&&n>=15?'#f44':session==='race'&&n>=12?'#fd2':'#fff';
-  return'<span style="grid-column:1/-1;color:'+color+'">Incidents: '+n+(session==='race'?' / '+MAX_INCIDENTS+'x':'x')+'</span>';
+  const n=mine.inc,color=racing()&&n>=15?'#f44':racing()&&n>=12?'#fd2':'#fff';
+  return'<span style="grid-column:1/-1;color:'+color+'">Incidents: '+n+(racing()?' / '+MAX_INCIDENTS+'x':'x')+'</span>';
 }
 
 // ---- race weekend: practice, lone qualifying, rolling start ----
@@ -982,7 +983,7 @@ function phaseText(){
   const b=$('skip');b.style.display=!result&&(session==='practice'||session==='qualifying')?'block':'none';b.textContent=session==='practice'?'Skip to qualifying':'Skip to race';
   if(session==='practice')return'PRACTICE '+Math.floor(practLeft/60)+':'+String(Math.floor(practLeft%60)).padStart(2,'0');
   if(session==='qualifying')return'QUALIFYING: '+(!qual||!qual.lap?'out lap':qual.lap>2?'run complete':'timed lap '+qual.lap+' of 2'+(lapDirty?' (invalid)':''));
-  if(session==='online')return'ONLINE ROOM '+(net?net.code+': '+(remotes.size+1)+' drivers':'closed');
+  if(session==='online')return racePhase();
   return raceState==='pace'?'PACE LAP: '+(mine.lane===INSIDE?'inside':'outside')+' line':raceState==='restart'?'RESTART ZONE':checkered?'CHECKERED FLAG':white?'WHITE FLAG':'';
 }
 
@@ -1237,7 +1238,7 @@ function traffic(dt){
 let tot=-8,clearT=0,was=false;
 function spotter(dt){
   const p=locate(x,z);let low=false,high=false;
-  for(const c of live()){const side=c.d-p.d;if(Math.abs(wrap(c.s-p.s))<4.8&&Math.abs(side)<4.5)side<0?low=true:high=true}
+  for(const c of around()){const side=c.d-p.d;if(Math.abs(wrap(c.s-p.s))<4.8&&Math.abs(side)<4.5)side<0?low=true:high=true}
   if(low||high){was=true;clearT=1}else clearT-=dt;
   const say=low&&high?'THREE WIDE!':low?'CAR LOW!':high?'CAR HIGH!':was&&clearT>0?'CLEAR!':'';
   speak(say);$('spot').textContent=say;$('spot').style.display=say?'block':'none';
@@ -1278,7 +1279,7 @@ function v8Voice(dest){
   src.connect(sh);sh.connect(body);body.connect(bark);bark.connect(lp);lp.connect(dest);src.start(0,Math.random()*.5);
   return{src,lp};
 }
-const opt={smooth:90,wheel:true,ramp:700,bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
+const opt={auto:true,smooth:90,wheel:true,ramp:700,bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
 try{const s=JSON.parse(localStorage.getItem('sn-settings'));if(s){if(s.biasV!==2){delete s.bias;delete s.biasV} /* old 52-62 range */
   Object.assign(opt,s,{vol:Object.assign(opt.vol,s.vol)})}}catch(e){}
 if(!opt.cal||!opt.cal.steer)opt.cal=null;
@@ -1401,14 +1402,31 @@ function fsNow(){return document.fullscreenElement||document.webkitFullscreenEle
 const isPhone=typeof matchMedia==='function'&&typeof screen!=='undefined'&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
 if(isPhone)document.documentElement.classList.add('phone');
 // native fills the window (the whole screen in fullscreen) pixel for pixel
+// Automatic resolution. If a session runs under 50 FPS it tries half size. When that does not help (a 30 FPS battery cap,
+// or a slow processor) the full size comes back and it stops trying. When it helps, it then tries 75%.
+const auto={scale:1,mode:'watch',n:0,t:0,slow:0,base:0};
+function autoSet(scale,mode){auto.scale=scale;auto.mode=mode;auto.n=-20;auto.t=0;sizeView();autoText()} // skip 20 frames after a change
+function autoReset(){auto.slow=0;autoSet(1,'watch')}
+function autoText(){$('autoBtn').textContent=opt.auto?'On':'Off';$('autoNum').textContent=opt.auto&&auto.scale<1?'now '+auto.scale*100+'%':''}
+function autoRes(ms){
+  if(!opt.auto||auto.mode==='stop'||!started||paused||document.hidden)return;
+  if(ms>400){auto.n=-20;auto.t=0;return}         // a tab switch or a loading hitch, not the usual speed
+  if(++auto.n<=0)return;auto.t+=ms;if(auto.n<90)return;
+  const avg=auto.t/auto.n;auto.n=0;auto.t=0;
+  if(auto.mode==='half'){if(avg>auto.base*.9)autoSet(1,'stop');else if(avg<20)autoSet(.75,'most');else autoSet(.5,'stop')}
+  else if(auto.mode==='most'){if(avg>20)autoSet(.5,'stop');else auto.mode='keep'}
+  else if(avg<=20)auto.slow=0;
+  else if(++auto.slow>1){auto.slow=0;if(auto.mode==='keep')autoSet(.5,'stop');else{auto.base=avg;autoSet(.5,'half')}}
+}
 function sizeView(){
   if($('stage').classList)$('stage').classList.toggle('wide',opt.res==='320'||opt.res==='native');
   const low=opt.res==='320',native=low||opt.res==='native',dpr=window.devicePixelRatio||1,
     // on a phone the picture is the space between the black bars, not the whole window
     nw=Math.round((isPhone&&$('stage').clientWidth||window.innerWidth)*dpr)||960,nh=Math.round((isPhone&&$('stage').clientHeight||window.innerHeight)*dpr)||720,
-    w=native?nw:opt.res==='360'?560:+opt.res,h=native?nh:w*.75;
+    w0=native?nw:opt.res==='360'?560:+opt.res,h0=native?nh:w0*.75,
+    k=opt.auto?Math.min(1,Math.max(auto.scale,320/w0)):1,w=Math.round(w0*k),h=Math.round(h0*k);
   ren.setSize(w,h,false);ren.domElement.style.imageRendering=low||opt.res==='640'?'pixelated':'auto';
-  if($('stage').classList)$('stage').classList.toggle('wide',native);cam.aspect=w/h;cam.updateProjectionMatrix();
+  if($('stage').classList)$('stage').classList.toggle('wide',native);cam.aspect=w0/h0;cam.updateProjectionMatrix();
   const o=$('res').querySelector&&$('res').querySelector('[value=native]');
   if(o)o.textContent='Native ('+nw+'×'+nh+')';
 }
@@ -1423,7 +1441,7 @@ function applySettings(){
   opt.smooth=Math.max(0,Math.min(250,Number.isFinite(+opt.smooth)?+opt.smooth:90));$('smooth').value=opt.smooth;$('smoothNum').textContent=opt.smooth+' ms';
   opt.ramp=Math.max(100,Math.min(1500,+opt.ramp||700));$('ramp').value=opt.ramp;$('rampNum').textContent=(opt.ramp/1000).toFixed(1)+' s';
   $('tSteer').textContent=opt.wheel?'Wheel':'Arrows';if($('pad').classList)$('pad').classList.toggle('wheel',!!opt.wheel);
-  $('res').value=opt.res;$('wobble').textContent=opt.wobble?'On':'Off';$('touchBtn').textContent=opt.touch?'On':'Off';if($('stage').classList)$('stage').classList.toggle('touch',!!opt.touch);$('fpsBtn').textContent=opt.fps?'On':'Off';$('fps').style.display=opt.fps?'block':'none';$('shifting').textContent=manual?'Manual':'Automatic';$('trans').textContent='Shifting: '+(manual?'manual':'automatic');
+  $('res').value=opt.res;$('wobble').textContent=opt.wobble?'On':'Off';$('touchBtn').textContent=opt.touch?'On':'Off';if($('stage').classList)$('stage').classList.toggle('touch',!!opt.touch);$('fpsBtn').textContent=opt.fps?'On':'Off';autoText();$('fps').style.display=opt.fps?'block':'none';$('shifting').textContent=manual?'Manual':'Automatic';$('trans').textContent='Shifting: '+(manual?'manual':'automatic');
   for(const i of document.querySelectorAll('#settings input[data-vol]'))i.value=opt.vol[i.dataset.vol];
   drawBinds();drawPads();
   try{localStorage.setItem('sn-settings',JSON.stringify(opt))}catch(e){}
@@ -1523,7 +1541,7 @@ function menuFrame(dt){
 }
 let paused=false;
 function pause(p){
-  if(!started||result)return;paused=p;$('pause').style.display=p?'grid':'none';
+  if(!started||result)return;paused=p;if(p)raceButtons();$('pause').style.display=p?'grid':'none';
   held.clear();for(const k in keys)keys[k]=0;
   if(ac)p?ac.suspend():ac.resume();
   if(p)$('resume').focus();else document.activeElement.blur();
@@ -1549,14 +1567,15 @@ document.addEventListener&&(document.addEventListener('fullscreenchange',fsChang
 for(const id of['go','resume','restart'])$(id).addEventListener&&$(id).addEventListener('click',()=>{const root=document.documentElement,go=root&&(root.requestFullscreen||root.webkitRequestFullscreen);
   if(wantFs&&!fsNow()&&go)try{const q=go.call(root);if(q&&q.catch)q.catch(()=>{})}catch(e){}});
 $('opts').onclick=$('opts2').onclick=openSettings;$('done').onclick=closeSettings;
-$('res').onchange=e=>{opt.res=e.target.value;applySettings()};
+$('res').onchange=e=>{opt.res=e.target.value;autoReset();applySettings()};
+$('autoBtn').onclick=()=>{opt.auto=!opt.auto;autoReset();applySettings()};
 $('rot').oninput=()=>{opt.rot=+$('rot').value;applySettings()};
 $('dead').oninput=()=>{opt.dead=+$('dead').value;applySettings()};
 $('bias').oninput=()=>{opt.bias=+$('bias').value;applySettings()};
 $('off').oninput=()=>{opt.offset=+$('off').value;applySettings()};
 $('sens').oninput=()=>{opt.sens=+$('sens').value;applySettings()};
 $('mins').onchange=e=>{opt.mins=e.target.value;applySettings()};$('session').onchange=e=>{opt.from=e.target.value;applySettings()};$('laps').onchange=e=>{opt.laps=e.target.value;applySettings()};
-$('again').onclick=()=>start(session==='qualifying'?'race':undefined);$('resMenu').onclick=()=>showMenu();
+$('again').onclick=()=>start(session==='qualifying'?'race':session==='online'?'online':undefined);$('resMenu').onclick=()=>showMenu();
 $('scene').onclick=()=>{opt.scenery=!opt.scenery;applySettings()};
 $('wobble').onclick=()=>{opt.wobble=!opt.wobble;applySettings()};
 $('fpsBtn').onclick=()=>{opt.fps=!opt.fps;applySettings()};
@@ -1709,6 +1728,7 @@ function step(dt){
     turn=stick?Math.sign(ax)*Math.abs(ax)**(1+Math.max(0,1-sens)*2)*Math.max(1,sens):ax*sens,
     want=ax?-turn:(keys.a?1:0)-(keys.d?1:0);
   steer+=(Math.max(-1,Math.min(1,want))-steer)*Math.min(1,stick?dt*1000/Math.max(25,opt.smooth):dt*(analog.st?40:3.5)*(sens<1?1-(1-sens)*.9:sens)*(analog.st?1:12/opt.ratio)); // speed: 55% at the 50 setting, 100% at 100
+  if(raceHeld()&&!result){vel=v=r=0;rpm=IDLE+thr*3500;lapT=0;noteT-=dt;return} // waiting for the green light, or sitting this race out
   if(dqOut||result){vel=v=r=0;thr=0;rpm=IDLE;lapT+=dt;traffic(dt);incStep(dt);return}
   if(service){vel=v=r=0;thr=0;rpm=IDLE;pitStep(dt);lapT+=dt;traffic(dt);return}
   carStep(dt,{me:true,gas,brake,go:keys.w+thr>.5,inPit,slow:!inPit&&(caution.on||session==='race'&&raceState!=='green'),lim:opt.limiter&&inPit,
@@ -1730,7 +1750,7 @@ function step(dt){
 let split=0,sLap=0,prevH=0;
 function hud(){
   const at=locate(x,z).s;if(sLap!==lap){sLap=lap;split=0}if(!split&&half&&at>=LEN/2&&at<LEN*.7)split=lapT;
-  $('pos').innerHTML='<b>POS&nbsp; LAP</b><br>'+(dq?'DQ':session==='online'?'-':(1+live().filter(c=>c.tot>tot).length)+'/'+(live().length+1))+'&nbsp; '+lap+(session==='race'?'/'+raceLaps:'')+'<br><b>LAP TIME</b><br>'+lapT.toFixed(2)+'<br><b>BEST LAP</b><br><span style="color:#4f6">'+fmt(best)+'</span>';
+  $('pos').innerHTML='<b>POS&nbsp; LAP</b><br>'+(dq?'DQ':session==='online'?(rc&&rc.in&&rc.pos?rc.pos+'/'+rc.rows.length:'-'):(1+live().filter(c=>c.tot>tot).length)+'/'+(live().length+1))+'&nbsp; '+(session==='online'&&rc&&rc.in&&rc.phase<3?Math.min(lap,rc.laps)+'/'+rc.laps:lap)+(session==='race'?'/'+raceLaps:'')+'<br><b>LAP TIME</b><br>'+lapT.toFixed(2)+'<br><b>BEST LAP</b><br><span style="color:#4f6">'+fmt(best)+'</span>';
   $('split').style.display=camMode?'block':'none';$('split').innerHTML='<span style="color:#6cf">SPLIT TIME</span><br>'+fmt(split)+'<br>LAST '+fmt(last);
   $('tires').innerHTML=(inMyStall()?['LF','RF','LR','RR']:[]).map( /* tire readout only in your pit stall */ (n,i)=>{const t=temp[i];return'<span style="color:'+(t<170?'#8cf':t<235?'#5f6':t<270?'#fa3':'#f44')+'">'+n+' '+Math.round(t)+'° '+Math.round(100-wear[i]*100)+'%</span>'}).join('')+'<span>Fuel '+fuel.toFixed(1)+'</span><span>Damage F'+Math.round(zdmg.front*100)+' R'+Math.round(zdmg.rear*100)+' L'+Math.round(zdmg.left*100)+' Rt'+Math.round(zdmg.right*100)+(bend.rf>.05?' RF bent':'')+'</span>'+incidentHud();
   pitHud();
@@ -1741,7 +1761,7 @@ function hud(){
   g.font='bold 12px Arial';g.fillText('MPH',100,110);g.fillStyle=rpm>=7200?'#f33':'#fd2';g.fillText((vel<-.3?'R':gear)+(manual?' MAN':' AUTO')+(pit?' PIT':'')+(stalled?' STALL':'')+(lock||rearLock?' LOCK':''),100,123);
   const m=$('map').getContext('2d'),P=(s,d=0)=>{const f=frame(s);return[60+(f.x+f.nx*d)*.42,35+(f.z+f.nz*d)*.42]};
   m.clearRect(0,0,120,70);m.strokeStyle='#eee';m.lineWidth=5;m.beginPath();for(let i=0;i<=60;i++)m.lineTo(...P(i/60*LEN));m.stroke();
-  const dot=(s,c,r)=>{m.fillStyle=c;const[a,b]=P(s);m.fillRect(a-r,b-r,r*2,r*2)};for(const c of live())dot(c.s,'#d22',2);dot(at,'#fd2',3.5);
+  const dot=(s,c,r)=>{m.fillStyle=c;const[a,b]=P(s);m.fillRect(a-r,b-r,r*2,r*2)};for(const c of around())dot(c.s,'#d22',2);dot(at,'#fd2',3.5);
 }
 const fmt=t=>t?t.toFixed(2):'--.--';
 const up=new T.Vector3(),fw=new T.Vector3(),rt=new T.Vector3(),mx=new T.Matrix4(),goal=new T.Vector3();
@@ -1778,7 +1798,7 @@ function gamepad(now){
   }
   else if(is('pause'))pause(!paused);
   else if(paused){
-    const list=[...document.querySelectorAll('#pause button')],i=list.indexOf(document.activeElement);
+    const list=[...document.querySelectorAll('#pause button')].filter(b=>b.style.display!=='none'),i=list.indexOf(document.activeElement);
     if(hit(12))list[(i+list.length-1)%list.length].focus();
     if(hit(13))list[(i+1)%list.length].focus();
     if(hit(0)&&i>=0)list[i].click();
@@ -1806,7 +1826,7 @@ function loop(now){
   requestAnimationFrame(loop);countFps(now);touchUi();
   gamepad(now);
   if(pending){const k=pending;pending=null;start(k)}
-  const dt=Math.max(0,Math.min(.05,(now-then)/1000));then=now;
+  const dt=Math.max(0,Math.min(.05,(now-then)/1000));autoRes(now-then);then=now;
   netFrame(dt);
   if(!started){panel_==='booth'?boothFrame(dt):menuFrame(dt);draw();return}
   if(!paused)for(acc+=dt;acc>=1/120;acc-=1/120){before=grab();step(1/120)}
@@ -1891,33 +1911,54 @@ $('multi').onclick=()=>openPanel('mp');
 // ---- online rooms ----
 // Inside claude.ai the page cannot open its own connections, so it uses the viewer room; a downloaded copy uses PeerJS.
 const MAXP=8,PEERJS='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-let net=null,netBusy=false,netT=0,slot=0,netTick=0;
+let net=null,netBusy=false,netTimer=0,slot=0,rosterT=0;
 const remotes=new Map();
 const num_=(v,a,b)=>Number.isFinite(v)?Math.max(a,Math.min(b,v)):null;
-function myState(){return{v:1,host:net.host?1:0,slot,p:[paintJob.num,paintJob.pat,paintJob.pri,paintJob.sec,paintJob.ncol,paintJob.hood,paintJob.net,paintJob.cage,paintJob.rim],
-  k:started&&session==='online'?[+x.toFixed(2),+z.toFixed(2),+h.toFixed(3),+vel.toFixed(2)]:null}}
+let beat=0;
+function myState(){return{v:1,n:++beat,host:net.host?1:0,slot,p:[paintJob.num,paintJob.pat,paintJob.pri,paintJob.sec,paintJob.ncol,paintJob.hood,paintJob.net,paintJob.cage,paintJob.rim],
+  b:session==='online'?best:0,
+  k:started&&session==='online'&&!document.hidden?[+x.toFixed(2),+z.toFixed(2),+h.toFixed(3),paused?0:+vel.toFixed(2)]:null,
+  r:rc&&rc.in&&rc.phase<3?[rc.id,+raceClock().toFixed(3),mine.inc,dq&&!rc.over?1:0]:null,g:net.host&&hr?racePack():null}}
+const LOST=12000;                                // how long the host may be silent before the room is given up
 async function claudeNet(code,host){
   const lobby=await window.claude.use('room');if(!lobby)throw new Error('Live rooms are not available in this view.');
   const r=await lobby.join('ms-'+code.toLowerCase());
-  let seenHost=Date.now();
-  return{host,lost(){if(host||this.peers().some(([,s])=>s&&s.host===1))seenHost=Date.now();return Date.now()-seenHost>3000},send(s){r.presence(s).catch(()=>{})},peers:()=>r.peers().filter(p=>!p.sameTab).map(p=>[p.peer,p.presence]),close(){r.leave().catch(()=>{})}};
+  let heard=Date.now(),fresh_=Date.now(),last_=0,bye=false,own='';
+  const list=()=>r.peers().filter(p=>!p.sameTab).map(p=>[p.peer,p.presence]);
+  return{host,id(){return own||(own=(r.peers().find(p=>p.sameTab)||{}).peer||'')},
+    silent(){if(host)return 0;const h=list().find(([k,s])=>s&&s.host===1&&(!this.hostId||k===this.hostId));if(h){heard=Date.now();if(h[1].bye)bye=true;if(h[1].n!==last_){last_=h[1].n;fresh_=heard}}return Date.now()-fresh_},
+    // gone from the room, not just slow: a host in a background tab may send only now and then
+    lost(){this.silent();return!host&&(bye||Date.now()-heard>LOST)},send(s){r.presence(s).catch(()=>{})},peers:list,
+    close(){if(host)r.presence({v:1,host:1,bye:1}).catch(()=>{});setTimeout(()=>r.leave().catch(()=>{}),host?400:0)}};
 }
 function loadPeer(){return window.Peer?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=PEERJS;s.onload=ok;s.onerror=()=>no(new Error('Could not load PeerJS. Check your internet connection.'));document.head.append(s)})}
 async function peerNet(code,host){
   await loadPeer();
-  const id='meanstreak-'+code.toLowerCase(),peer=host?new window.Peer(id):new window.Peer(),others=new Map(),conns=new Set();let mine_=null,dead=false;
+  const id='meanstreak-'+code.toLowerCase(),peer=host?new window.Peer(id):new window.Peer(),others=new Map(),conns=new Set();
+  let mine_=null,up_=false,bye=false,heard=Date.now(),tried=Date.now();
   const wire=c=>{c.on('data',m=>{if(!m||typeof m!=='object')return;
-      if(host){others.set(c.peer,{s:m,at:Date.now()})}else if(Array.isArray(m.all)){others.clear();for(const[k,s]of m.all.slice(0,MAXP))if(k!==peer.id)others.set(k,{s,at:Date.now()})}});
-    c.on('close',()=>{conns.delete(c);others.delete(c.peer);if(!host){dead=true;others.clear()}})};
-  await new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error('No answer from room '+code+'.')),9000),fail=e=>{clearTimeout(t);peer.destroy();no(new Error(e&&e.type==='peer-unavailable'?'No room with code '+code+'.':e&&e.type==='unavailable-id'?'That code is taken. Host again.':'Could not connect.'))};
-    peer.on('error',fail);
-    peer.on('open',()=>{if(host){peer.on('connection',c=>{if(conns.size>=MAXP-1){c.close();return}conns.add(c);wire(c)});clearTimeout(t);ok()}
-      else{const c=peer.connect(id,{reliable:false});conns.add(c);wire(c);c.on('open',()=>{clearTimeout(t);ok()})}})});
-  return{host,send(s){mine_=s;if(host){const all=[[peer.id,mine_],...[...others].map(([k,o])=>[k,o.s])];for(const c of conns)if(c.open)c.send({all})}else for(const c of conns)if(c.open)c.send(s)},
-    peers:()=>[...others].filter(([,o])=>Date.now()-o.at<4000).map(([k,o])=>[k,o.s]),lost:()=>dead,close(){peer.destroy()}};
+      if(host){if(!conns.has(c))return;const s={...m};delete s.host;delete s.g;others.set(c.peer,{s,at:Date.now()})} // only the host may speak as host
+      else{heard=Date.now();if(m.bye)bye=true;if(Array.isArray(m.all)){others.clear();for(const e of m.all.slice(0,MAXP+1))if(Array.isArray(e)&&e[0]!==peer.id)others.set(e[0],{s:e[1],at:Date.now()})}}});
+    c.on('close',()=>{if(conns.delete(c)&&host)others.delete(c.peer)})};
+  const link=()=>{for(const c of conns){conns.delete(c);c.close()}const c=peer.connect(id,{reliable:false});conns.add(c);wire(c);return c};
+  await new Promise((ok,no)=>{const t=setTimeout(()=>{peer.destroy();no(new Error('No answer from room '+code+'.'))},9000),done=()=>{up_=true;heard=Date.now();clearTimeout(t);ok()};
+    // once the room is running, a passing network error must not close it
+    peer.on('error',e=>{if(up_)return;clearTimeout(t);peer.destroy();no(new Error(e&&e.type==='peer-unavailable'?'No room with code '+code+'.':e&&e.type==='unavailable-id'?'That code is taken. Host again.':'Could not connect.'))});
+    peer.on('disconnected',()=>setTimeout(()=>{if(!peer.destroyed&&peer.disconnected)peer.reconnect()},2000));
+    peer.on('open',()=>{if(up_)return;if(host){peer.on('connection',c=>{for(const o of conns)if(o.peer===c.peer){conns.delete(o);o.close()} // the same driver, back again
+          if(conns.size>=MAXP-1){c.close();return}conns.add(c);wire(c)});done()}
+      else link().on('open',done)})});
+  return{host,hostId:host?peer.id:id,id:()=>peer.id,
+    send(s){mine_=s;const now=Date.now();
+      if(host){const all=[[peer.id,mine_],...[...others].map(([k,o])=>[k,now-o.at>4000?{...o.s,k:null}:o.s])];for(const c of conns)if(c.open)c.send({all})}
+      else{if(now-heard>4000&&now-tried>4000&&!peer.destroyed&&!peer.disconnected){tried=now;link()}for(const c of conns)if(c.open)c.send(s)}},
+    // a driver who goes quiet leaves the track first, and the room later
+    peers:()=>[...others].filter(([,o])=>Date.now()-o.at<LOST).map(([k,o])=>[k,Date.now()-o.at>4000?{...o.s,k:null}:o.s]),
+    silent:()=>host?0:Date.now()-heard,lost:()=>!host&&(bye||Date.now()-heard>LOST),
+    close(){if(host)for(const c of conns)if(c.open)c.send({bye:1});setTimeout(()=>peer.destroy(),host?300:0)}};
 }
 const note_=t=>{$('mpNote').textContent=t};
-function mpShow(code){$('mpStart').style.display=code?'none':'block';$('mpRoom').style.display=code?'block':'none';$('roomCode').textContent=code||''}
+function mpShow(code){raceButtons();$('mpStart').style.display=code?'none':'block';$('mpRoom').style.display=code?'block':'none';$('roomCode').textContent=code||''}
 async function connect(code,host){
   if(netBusy)return;netBusy=true;note_('Connecting…');
   try{
@@ -1927,15 +1968,16 @@ async function connect(code,host){
       // a room only exists if somebody is hosting it
       let found=false;for(let i=0;i<30&&!found;i++){await new Promise(r=>setTimeout(r,150));found=n.peers().some(([,s])=>s&&s.host===1)}
       if(!found){n.close();throw new Error('No room with code '+code+'.')}
+      if(!n.hostId)n.hostId=n.peers().find(([,s])=>s&&s.host===1)[0];
       const used=n.peers().map(([,s])=>s&&s.slot);slot=0;while(used.includes(slot))slot++;
       if(slot>=MAXP){n.close();throw new Error('That room is full.')}
     }else slot=0;
-    net=n;mpShow(code);net.send(myState());note_(host?'Share this code with your friends.':'Joined.');$('drive').focus();
+    net=n;mpShow(code);net.send(myState());clearInterval(netTimer);netTimer=setInterval(netBeat,66);note_(host?'Share this code with your friends.':'Joined.');$('drive').focus();
   }catch(e){note_(e&&e.message?e.message:'Could not connect.')}
   netBusy=false;
 }
 function leaveRoom(){
-  if(net){net.close();net=null}
+  clearInterval(netTimer);if(net){net.close();net=null}rc=hr=null;
   for(const r of remotes.values())r.m.visible=false;remotes.clear();mpShow('');note_('');
 }
 $('host').onclick=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ';connect(Array.from({length:4},()=>A[Math.random()*A.length|0]).join(''),true)};
@@ -1947,22 +1989,134 @@ function remoteCar(id){
   let r=remotes.get(id);if(r)return r;
   r=spare.find(o=>!o.used);
   if(!r){const m=new T.Group();scene.add(m);const skin=makeCar(m,0xeeeeee,0,0,'00');for(const x of[1.45,-1.45])for(const z of[.93,-.93])wheel(x,z,m);m.traverse(o=>{if(o.material&&!(o.material.userData&&o.material.userData.paint))o.material=o.material.clone()});r={m,skin};spare.push(r)}
-  Object.assign(r,{used:true,x:0,z:0,h:0,vel:0,tx:0,tz:0,th:0,at:0,fresh:true,key:'',paint:'',num:'00',driving:false});r.m.visible=false;remotes.set(id,r);return r;
+  Object.assign(r,{used:true,x:0,z:0,h:0,vel:0,tx:0,tz:0,th:0,at:0,fresh:true,key:'',paint:'',num:'00',driving:false,n:-1,heard:performance.now()});r.m.visible=false;remotes.set(id,r);return r;
 }
-function netFrame(dt){
+// Talking to the room runs on its own timer, not the draw loop, so switching tabs or apps does not close it.
+function netBeat(){
   if(!net)return;
-  if(net.lost&&net.lost()){leaveRoom();note_('The host closed the room.');if(started&&session==='online'){showMenu();openPanel('mp');note_('The host closed the room.')}return}
-  netT-=dt;if(netT<=0){netT=1/15;net.send(myState())}
-  const seen=new Set();
-  for(const[id,s]of net.peers().slice(0,MAXP-1)){
+  if(net.lost()){const was=started&&session==='online';leaveRoom();if(was)showMenu();if(was||panel_==='mp')openPanel('mp');note_('The connection to the host was lost, or the host closed the room.');return}
+  net.send(myState());
+  const seen=new Set(),list=net.peers();
+  for(const[id,s]of list.slice(0,MAXP)){
     if(!s||s.v!==1||!Array.isArray(s.p))continue; // anything from another player is checked before use
     seen.add(id);const r=remoteCar(id),j=clean({num:s.p[0],pat:s.p[1],pri:s.p[2],sec:s.p[3],ncol:s.p[4],hood:s.p[5],net:s.p[6]??15,cage:s.p[7]??1,rim:s.p[8]??14}),key=JSON.stringify(j);
     if(r.paint!==key){r.paint=key;r.num=j.num;r.skin.set(skinOf(j))}
     const k=Array.isArray(s.k)?[num_(s.k[0],-160,160),num_(s.k[1],-100,100),num_(s.k[2],-1e4,1e4),num_(s.k[3],-60,90)]:null;
-    r.driving=!!k&&k.every(v=>v!==null);
+    if(s.n!==r.n){r.n=s.n;r.heard=performance.now()}
+    r.driving=!!k&&k.every(v=>v!==null)&&performance.now()-r.heard<4000; /* a frozen player's car leaves the track */r.best=num_(s.b,0,999)||0;r.rep=Array.isArray(s.r)?s.r.map(v=>num_(v,0,1e9)||0):null;
     if(r.driving){const stamp=k.join();if(stamp!==r.key){r.key=stamp;[r.tx,r.tz,r.th,r.vel]=k;r.at=performance.now()}}
   }
   for(const[id,r]of remotes)if(!seen.has(id)){r.m.visible=false;r.used=false;remotes.delete(id)}
+  if(net.host){hostRace();if(hr)raceSee(racePack())}
+  else{const h=list.find(([k])=>k===net.hostId);if(h&&h[1])raceSee(h[1].g)}
+}
+// ---- races run by the host ----
+// The host's browser is race control: it sets the grid, starts the clock, counts everyone's laps from where their cars
+// are, and sends out the order. Each driver's own clock starts at their own green light, so a slow connection costs no time.
+let hr=null,rc=null;                             // hr: the race the host is running. rc: the race as this player sees it
+const raceClock=()=>rc?Math.max(0,(performance.now()-rc.goAt)/1000):0;
+const racing=()=>session==='race'||session==='online'&&!!rc&&rc.in&&rc.phase===2;
+const raceHeld=()=>session==='online'&&!!rc&&rc.phase<3&&(!rc.in||rc.over||performance.now()<rc.goAt);
+const gridS=p=>-12-Math.floor(p/2)*8;
+function raceStart(){
+  if(!net||!net.host||hr&&hr.phase<3)return;
+  const row=(id,num,best)=>({id,num,q:best}),on=[...remotes].filter(([,r])=>r.driving).map(([id,r])=>row(id,r.num,r.best));
+  if(!on.length){const t='Another driver has to press Drive first.';note_(t);if(started)say(t);return}
+  // the grid is set by everyone's best lap in the room so far; no lap yet starts at the back
+  const now=performance.now(),grid=[row(net.id(),paintJob.num,session==='online'?best:0),...on].sort((a,b)=>(a.q||1e9)-(b.q||1e9));
+  hr={id:1+Math.floor(Math.random()*1e8),phase:1,laps:+opt.laps,goAt:now+8000,flag:0,
+    rows:grid.map((e,p)=>({...e,p,s:(gridS(p)+LEN)%LEN,tot:gridS(p),lapN:0,secs:0,lapAt:0,best:0,inc:0,status:0,time:0,at:now,gone:0,seen:0}))};
+  raceSee(racePack());
+}
+function raceEnd(){if(!hr)return;if(hr.phase===2){hr.phase=3;raceSee(racePack())}else{hr=null;raceSee(null)}}
+// status: 0 running, 1 finished, 2 disqualified, 3 did not finish
+const raceOrder=(a,b)=>{const w=t=>t.status===2?2:t.status===3?1:0,v=t=>t.status===1?t.lapN:t.tot/LEN;
+  return w(a)-w(b)||(a.status===1&&b.status===1&&a.lapN===b.lapN?a.time-b.time:v(b)-v(a))||a.p-b.p};
+const racePack=()=>[hr.id,hr.phase,hr.laps,Math.max(0,Math.round(hr.goAt-performance.now())),
+  [...hr.rows].sort(raceOrder).map(t=>[t.id,t.num,Math.round(t.tot),t.status,+t.best.toFixed(3),t.inc,+t.time.toFixed(3),t.lapN,t.p])];
+/** Moves one driver along from a new position. A jump forward too far to have been driven is a tow, and never gains ground. */
+function raceTrack(t,X,Z,speed,clk,lapBest,now){
+  const q=locate(X,Z),gap=(now-t.at)/1000;let ds=wrap(q.s-t.s);if(ds>50*gap+8)ds-=LEN;
+  t.at=now;t.s=q.s;t.tot+=ds;
+  const n=Math.floor(t.tot/LEN);
+  if(n>t.lapN){
+    if(t.secs===15){ // seen on the track in all four quarters: a real lap
+      const time=clk-(t.tot-n*LEN)/Math.max(8,speed),lap=time-t.lapAt,own=Math.abs(lapBest-lap)<.5?lapBest:lap;
+      t.lapN=n;t.lapAt=time;t.best=t.best?Math.min(t.best,own):own;
+      if(n>=hr.laps||hr.flag){t.status=1;t.time=time;if(!hr.flag)hr.flag=now}
+    }else t.tot-=LEN; // cut the infield: that lap does not count
+    t.secs=0;
+  }
+  if(t.tot>=0&&(q.d>-9.5||onPit(X,Z)))t.secs|=1<<Math.min(3,Math.floor((t.tot%LEN)/LEN*4));
+}
+function hostRace(){
+  if(!hr||hr.phase===3)return;
+  const now=performance.now(),clk=(now-hr.goAt)/1000,own=net.id();
+  if(hr.phase===1){for(const t of hr.rows)t.at=now;if(clk<0)return;hr.phase=2}
+  for(const t of hr.rows){
+    if(t.status)continue;
+    const r=t.id===own?null:remotes.get(t.id),here=t.id===own?started&&session==='online':!!r&&r.driving;
+    if(!here){t.gone=t.gone||now;if(now-t.gone>15000)t.status=3;continue}
+    t.gone=0;let out=false;
+    if(r){if(r.rep&&r.rep[0]===hr.id){t.inc=Math.max(t.inc,Math.round(r.rep[2]));out=r.rep[3]===1;
+        if(r.at!==t.seen){t.seen=r.at;raceTrack(t,r.tx,r.tz,r.vel,Math.abs(r.rep[1]-clk)<1.5?r.rep[1]:clk,r.best,now)}}}
+    else{t.inc=mine.inc;out=dq&&!rc.over;raceTrack(t,x,z,vel,clk,best,now)}
+    if(!t.status&&(out||t.inc>=MAX_INCIDENTS))t.status=2;
+  }
+  if(hr.rows.every(t=>t.status)||hr.flag&&now-hr.flag>60000)hr.phase=3;
+}
+function gridPut(p){
+  const s=gridS(p),d=p%2?OUTSIDE:INSIDE,f=frame(s);
+  x=f.x+f.nx*d;z=f.z+f.nz*d;h=Math.atan2(f.nx,f.nz);vel=v=r=axF=latF=steer=thr=brk=0;gear=1;inPit=blend=false;service=null;
+  tot=s;prevS=(s+LEN)%LEN;half=false;lap=1;lapT=last=best=0;camPos=null;before=null;
+}
+/** Everyone, the host too, follows the race from the same message. */
+function raceSee(g){
+  if(!Array.isArray(g)||![0,1,2,3].every(i=>Number.isFinite(g[i]))||!Array.isArray(g[4])){
+    if(rc){const was=rc;rc=null;if(was.phase<3&&started&&session==='online'&&!result){parkOnline();say('The race was called off.')}}
+    return}
+  const now=performance.now(),rows=g[4].slice(0,MAXP).filter(Array.isArray).map(q=>{const n=q.map(v=>num_(v,-1e6,1e9)||0);
+    return{id:q[0],num:String(q[1]).replace(/\D/g,'').slice(0,2),tot:n[2],status:n[3],best:n[4],inc:n[5],time:n[6],lapN:n[7],p:n[8]}});
+  const fresh=!rc||rc.id!==g[0],me=rows.findIndex(o=>o.id===net.id()),my=rows[me];
+  if(fresh)rc={id:g[0],goAt:Infinity,in:!!my&&g[1]<3,shown:g[1]===3};
+  Object.assign(rc,{phase:g[1],laps:g[2],rows,pos:me+1,my});
+  if(fresh&&g[1]<3){
+    if(rc.in){start('online');gridPut(my.p);say(rc.laps+' lap race. You start P'+(my.p+1)+'.')}
+    else if(started&&session==='online'){parkOnline();say('A race is on. You are in the next one.')}
+  }
+  rc.goAt=Math.min(rc.goAt,now+Math.min(9000,Math.max(0,g[3]))); // the fastest message sets the light
+  if(!rc.in){if(rc.phase===3)rc.shown=true;return}
+  if(my&&my.status===2&&!rc.over){rc.over=true;parkOnline();say('Disqualified.')}
+  if(rc.phase===2){
+    if(!rc.white&&!rc.flag&&rows[0].lapN===rc.laps-1){rc.white=true;say('White flag.')}
+    if(!rc.flag&&rows.some(o=>o.status===1)){rc.flag=true;say('Checkered flag.')}
+  }
+  if(rc.phase===3&&!rc.shown){rc.shown=true;if(started&&session==='online')raceResults()}
+}
+function raceResults(){
+  result=true;for(const k in keys)keys[k]=0;if(paused)$('pause').style.display='none';paused=false;if(ac)ac.resume();
+  const first=rc.rows[0],gap=o=>o.status===2?'DQ':o.status===3||!o.status?'DNF':o===first?fmt(o.time):o.lapN<first.lapN?'-'+(first.lapN-o.lapN)+' lap'+(first.lapN-o.lapN>1?'s':''):'+'+(o.time-first.time).toFixed(2);
+  $('resTitle').textContent=rc.my&&rc.my.status===2?'DISQUALIFIED':'Race finished';$('again').textContent='Back to track';$('skip').style.display='none';
+  $('resBody').innerHTML='<table><tr><th>Pos<th>Car<th>Time<th>Best lap<th>Inc</tr>'+rc.rows.map((o,i)=>'<tr><td>'+(i+1)+'<td>#'+o.num+(o===rc.my?' You':'')+'<td>'+gap(o)+'<td>'+fmt(o.best)+'<td>'+o.inc+'x').join('')+'</table>';
+  $('results').style.display='block';$('again').focus();
+}
+function racePhase(){
+  if(net&&net.silent()>2500)return'RECONNECTING TO THE HOST...';
+  if(!rc||rc.phase===3)return'ONLINE ROOM '+(net?net.code+': '+(remotes.size+1)+' drivers':'closed');
+  if(!rc.in)return'RACE IN PROGRESS: you are in the next one';
+  const left=rc.goAt-performance.now();if(left>0)return left>5000?'GRID: P'+(rc.my?rc.my.p+1:'')+' of '+rc.rows.length:'START IN '+Math.ceil(left/1000);
+  return rc.over?'DISQUALIFIED':rc.my&&rc.my.status===1?'FINISHED P'+rc.pos+': waiting for the others':rc.flag?'CHECKERED FLAG':rc.white?'WHITE FLAG':'';
+}
+function raceButtons(){
+  const on=!!(net&&net.host),text=hr&&hr.phase<3?'End race':'Start race ('+(+opt.laps)+' laps)';
+  for(const id of['raceGo','racePause']){$(id).style.display=on&&(id==='raceGo'||session==='online')?'':'none';$(id).textContent=text}
+}
+for(const id of['raceGo','racePause'])$(id).onclick=()=>{if(hr&&hr.phase<3)raceEnd();else raceStart();raceButtons();if(rc&&started&&!result&&paused)pause(false)};
+// other cars near you, for the spotter and the map: computer cars, or the other players online
+const around=()=>session==='online'?[...remotes.values()].filter(r=>r.m.visible).map(r=>locate(r.x,r.z)):live();
+function netFrame(dt){
+  if(!net)return;
+  if(rc&&rc.in&&!rc.go&&performance.now()>=rc.goAt){rc.go=true;lapT=0;say('Green, green, green!')}
   for(const r of remotes.values()){
     r.m.visible=r.driving&&started&&session==='online';if(!r.m.visible){r.fresh=true;continue}
     // carry the car forward from its last report, then ease toward that
@@ -1972,7 +2126,7 @@ function netFrame(dt){
     up.set(-f.nx*Math.sin(b),Math.cos(b),-f.nz*Math.sin(b));fw.set(Math.cos(r.h),0,-Math.sin(r.h));fw.addScaledVector(up,-fw.dot(up)).normalize();rt.crossVectors(fw,up);
     r.m.quaternion.setFromRotationMatrix(mx.makeBasis(fw,up,rt));r.m.position.set(r.x,y,r.z);
   }
-  netTick-=dt;if(netTick<=0){netTick=.5;$('roster').textContent='Drivers ('+(remotes.size+1)+'): #'+paintJob.num+' you'+[...remotes.values()].map(r=>', #'+r.num+(r.driving?'':' (in menu)')).join('')}
+  rosterT-=dt;if(rosterT<=0){rosterT=.5;raceButtons();$('roster').textContent='Drivers ('+(remotes.size+1)+'): #'+paintJob.num+' you'+[...remotes.values()].map(r=>', #'+r.num+(r.driving?'':' (in menu)')).join('')}
 }
 applyPaint();
 applySettings();showMenu();
