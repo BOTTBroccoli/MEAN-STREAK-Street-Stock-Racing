@@ -24,9 +24,11 @@ async function openApp(data, args = []) {
   await page.waitForFunction(() => window.THREE && document.querySelector('#stage canvas'));
   return { app, page };
 }
+// Presses a button from inside the page: a real click waits for smooth drawing, which a machine without a graphics card lacks.
+const press = (p, sel) => p.evaluate(s => document.querySelector(s).click(), sel);
 const note = p => p.textContent('#mpNote');
 async function join(p, code) {
-  await p.click('#multi'); await p.fill('#code', code); await p.click('#join');
+  await press(p, '#multi'); await p.evaluate(c => { document.querySelector('#code').value = c; }, code); await press(p, '#join');
   await p.waitForFunction(() => { const t = document.querySelector('#mpNote').textContent; return t && t !== 'Connecting…'; }, null, { timeout: 30000 });
   assert.equal(await note(p), 'Joined.');
 }
@@ -69,7 +71,9 @@ async function rooms(browser) {
   await b.screenshot({ path: path.join(shots, 'room-' + who + '.png') });
   console.log('ok ', who + ': joins with the 4 letter code');
 
-  for (const p of [a.page, b]) await p.click('#drive');
+  for (const p of [a.page, b]) await press(p, '#drive');
+  // the race takes only the drivers who are already out on the track
+  await a.page.waitForFunction(() => [...remotes.values()][0].driving, null, { timeout: 30000 });
   await a.page.evaluate(() => { raceStart(); raceButtons(); });
   for (const p of [a.page, b]) await p.waitForFunction(() => rc && rc.in && rc.phase === 2 && rc.rows.length === 2, null, { timeout: 60000 });
   console.log('ok ', who + ': the host starts a race and both are in it');
