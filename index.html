@@ -95,7 +95,7 @@ b{color:#ffd21f}
 @media(orientation:portrait){#stage.touch #rev{bottom:20%}}
 </style></head><body>
 <div id="stage" class="menu">
-<div id="ver">v0.17.0 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
+<div id="ver">v0.17.1 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
 <div class="box" id="spot"></div>
 <div class="box" id="flag"></div><div class="box" id="pitbox"><div id="pitTime"></div><button id="pitT"></button> <button id="pitR"></button></div><div id="incident" role="status"></div><button id="skip"></button>
 <div id="msg"><div><strong>MEAN STREAK</strong><em>Street Stock Racing</em><br><span id="hint">Click anywhere to turn on sound</span></div>
@@ -151,7 +151,7 @@ b{color:#ffd21f}
 <label>Touch steering<button id="tSteer">Wheel</button></label>
 <label>Touch throttle ramp (to full) <span id="rampNum"></span><input type="range" id="ramp" min="100" max="1500" step="100" aria-label="Touch throttle ramp time in milliseconds"></label>
 <h2>Controls</h2><label>Stick smoothing (controller) <span id="smoothNum"></span><input type="range" id="smooth" min="0" max="250" step="10" aria-label="Stick smoothing in milliseconds"></label>
-<label>Steering sensitivity (lower = gentler near center) <span id="sensNum"></span><input type="range" id="sens" min="50" max="150" step="10"></label><label>Steering angle (wheel rotation, lock to lock) <span id="rotNum"></span><input type="range" id="rot" min="90" max="1080" step="10"></label><label>Stick dead zone (controller) <span id="deadNum"></span><input type="range" id="dead" min="0" max="40" step="5"></label><div>Select a box, then press the new key or button. Esc cancels.</div>
+<label>Steering sensitivity (lower = slower and gentler near center) <span id="sensNum"></span><input type="range" id="sens" min="10" max="150" step="5"></label><label>Steering angle (wheel rotation, lock to lock) <span id="rotNum"></span><input type="range" id="rot" min="90" max="1080" step="10"></label><label>Stick dead zone (controller) <span id="deadNum"></span><input type="range" id="dead" min="0" max="40" step="5"></label><div>Select a box, then press the new key or button. Esc cancels.</div>
 <table><thead><tr><th align="left">Action</th><th>Key</th><th>Second key</th><th>Xbox</th></tr></thead><tbody id="binds"></tbody></table>
 <p><button id="defaults">Restore default controls</button></p>
 <p><button id="done">Done</button></p></div>
@@ -1437,7 +1437,7 @@ function applySettings(){
   sizeView();
   WOB.value=opt.wobble?1:0;if(![10,12,14,16].includes(opt.ratio))opt.ratio=12;
   opt.bias=Number.isFinite(+opt.bias)?Math.max(50,Math.min(56,+opt.bias)):52;$('bias').value=opt.bias;$('biasNum').textContent=(+opt.bias).toFixed(1)+'% front';
-  opt.offset=Math.max(-15,Math.min(15,Math.round(+opt.offset)||0));$('off').value=opt.offset;$('offNum').textContent=opt.offset?Math.abs(opt.offset)+'° '+(opt.offset>0?'right':'left'):'0°';for(const b of $('ratios').children||[])b.setAttribute&&b.setAttribute('aria-pressed',+b.dataset.ratio===opt.ratio);opt.rot=Math.max(90,Math.min(1080,+opt.rot||360));$('rot').value=opt.rot;$('rotNum').textContent=opt.rot+'°';opt.sens=Math.max(50,Math.min(150,+opt.sens||100));$('sens').value=opt.sens;$('sensNum').textContent=opt.sens+'%';opt.dead=Number.isFinite(+opt.dead)?Math.max(0,Math.min(40,+opt.dead)):10;$('dead').value=opt.dead;$('deadNum').textContent=opt.dead+'%';$('session').value=opt.from;$('mins').value=opt.mins;$('laps').value=opt.laps;scenery.visible=opt.scenery;$('scene').textContent=opt.scenery?'On':'Off';manual=opt.manual;$('limOpt').textContent=opt.limiter?'On':'Off';
+  opt.offset=Math.max(-15,Math.min(15,Math.round(+opt.offset)||0));$('off').value=opt.offset;$('offNum').textContent=opt.offset?Math.abs(opt.offset)+'° '+(opt.offset>0?'right':'left'):'0°';for(const b of $('ratios').children||[])b.setAttribute&&b.setAttribute('aria-pressed',+b.dataset.ratio===opt.ratio);opt.rot=Math.max(90,Math.min(1080,+opt.rot||360));$('rot').value=opt.rot;$('rotNum').textContent=opt.rot+'°';opt.sens=Math.max(10,Math.min(150,+opt.sens||100));$('sens').value=opt.sens;$('sensNum').textContent=opt.sens+'%';opt.dead=Number.isFinite(+opt.dead)?Math.max(0,Math.min(40,+opt.dead)):10;$('dead').value=opt.dead;$('deadNum').textContent=opt.dead+'%';$('session').value=opt.from;$('mins').value=opt.mins;$('laps').value=opt.laps;scenery.visible=opt.scenery;$('scene').textContent=opt.scenery?'On':'Off';manual=opt.manual;$('limOpt').textContent=opt.limiter?'On':'Off';
   opt.smooth=Math.max(0,Math.min(250,Number.isFinite(+opt.smooth)?+opt.smooth:90));$('smooth').value=opt.smooth;$('smoothNum').textContent=opt.smooth+' ms';
   opt.ramp=Math.max(100,Math.min(1500,+opt.ramp||700));$('ramp').value=opt.ramp;$('rampNum').textContent=(opt.ramp/1000).toFixed(1)+' s';
   $('tSteer').textContent=opt.wheel?'Wheel':'Arrows';if($('pad').classList)$('pad').classList.toggle('wheel',!!opt.wheel);
@@ -1612,10 +1612,15 @@ $('pad').onpointermove=e=>{if(fingers.has(e.pointerId)){fingers.set(e.pointerId,
 $('pad').oncontextmenu=e=>e.preventDefault();
 // touch wheel: slide the thumb sideways from where it landed; let go and it centers
 const wheelTouch={id:null,x0:0,v:0};
+// thumb travel from center to full lock: longer at low sensitivity, but never past the edge of the screen
+function wheelTravel(){
+  const b=$('twheel').getBoundingClientRect(),base=b.width*.45||70;
+  return Math.max(base,Math.min(base*(1+1.7*Math.max(0,1-opt.sens/100)),b.left+b.width/2-8));
+}
 function wheelSet(v){wheelTouch.v=v;const g=$('twheel');if(g.firstElementChild&&g.firstElementChild.style)g.firstElementChild.style.transform='rotate('+v*120+'deg)';if(g.setAttribute)g.setAttribute('aria-valuenow',Math.round(v*100))}
 function wheelEnd(){wheelTouch.id=null;wheelSet(0)}
 $('twheel').onpointerdown=e=>{e.preventDefault();e.stopPropagation();if(wheelTouch.id!==null)return;wheelTouch.id=e.pointerId;wheelTouch.x0=e.clientX;analog.st=true;try{$('twheel').setPointerCapture(e.pointerId)}catch(x){}};
-$('twheel').onpointermove=e=>{if(e.pointerId===wheelTouch.id)wheelSet(Math.max(-1,Math.min(1,(e.clientX-wheelTouch.x0)/($('twheel').clientWidth*.45||70))))};
+$('twheel').onpointermove=e=>{if(e.pointerId===wheelTouch.id)wheelSet(Math.max(-1,Math.min(1,(e.clientX-wheelTouch.x0)/wheelTravel())))};
 $('twheel').onpointerup=$('twheel').onpointercancel=$('twheel').onlostpointercapture=e=>{if(e.pointerId===wheelTouch.id)wheelEnd()};
 $('tSteer').onclick=()=>{opt.wheel=!opt.wheel;wheelEnd();applySettings()};
 $('smooth').oninput=()=>{opt.smooth=+$('smooth').value;applySettings()};
@@ -1722,12 +1727,20 @@ function step(dt){
   else thr+=(Math.max(keys.w?1:0,pg)-thr)*Math.min(1,dt*(analog.th?40:keys.w?4:10));
   brk+=(Math.max(keys.s?1:0,pb)-brk)*Math.min(1,dt*(analog.br?40:keys.s?5:12));
   const gas=thr>.05,brake=brk>.05;
-  // sensitivity: how fast the wheel turns; above 100% a stick also reaches full lock sooner
-  const sens=opt.sens/100,stick=!!pad&&analog.st&&wheelTouch.id===null,
-    // on a thumbstick, sensitivity under 100% softens the middle and still reaches full lock at the edge
-    turn=stick?Math.sign(ax)*Math.abs(ax)**(1+Math.max(0,1-sens)*2)*Math.max(1,sens):ax*sens,
-    want=ax?-turn:(keys.a?1:0)-(keys.d?1:0);
-  steer+=(Math.max(-1,Math.min(1,want))-steer)*Math.min(1,stick?dt*1000/Math.max(25,opt.smooth):dt*(analog.st?40:3.5)*(sens<1?1-(1-sens)*.9:sens)*(analog.st?1:12/opt.ratio)); // speed: 55% at the 50 setting, 100% at 100
+  // sensitivity: above 100% full lock comes sooner; under 100% the middle is softer and the wheel turns slower,
+  // but full lock is always there at the end of the travel
+  const sens=opt.sens/100,gentle=Math.max(0,1-sens),stick=!!pad&&analog.st&&wheelTouch.id===null,
+    turn=Math.sign(ax)*Math.abs(ax)**(1+gentle*(stick?2:1.1))*Math.max(1,sens),
+    want=Math.max(-1,Math.min(1,ax?-turn:(keys.a?1:0)-(keys.d?1:0))),gap=want-steer;
+  if(stick)steer+=gap*Math.min(1,dt*1000/Math.max(25,opt.smooth));
+  else{
+    // rate: how closely the wheel follows (1/s). top: its fastest speed (full locks per second)
+    const q=12/opt.ratio,back=steer*gap<0, // back: unwinding toward center, which arrows do quicker
+      arrows=.3+3.2*sens*sens, // a keyboard at 50% or more has no top speed
+      rate=analog.st?1000/(25+105*gentle)*Math.max(1,sens):3.5*(sens<1?Math.max(.55,1-gentle*.9):sens)*q,
+      top=!gentle?Infinity:analog.st?1.2+6*sens:!opt.touch&&sens>=.5?Infinity:(back?Math.max(2,arrows):arrows)*q;
+    steer+=Math.max(-top*dt,Math.min(top*dt,gap*Math.min(1,dt*rate)));
+  }
   if(raceHeld()&&!result){vel=v=r=0;rpm=IDLE+thr*3500;lapT=0;noteT-=dt;return} // waiting for the green light, or sitting this race out
   if(dqOut||result){vel=v=r=0;thr=0;rpm=IDLE;lapT+=dt;traffic(dt);incStep(dt);return}
   if(service){vel=v=r=0;thr=0;rpm=IDLE;pitStep(dt);lapT+=dt;traffic(dt);return}
