@@ -1,0 +1,24 @@
+# Builds and tries the Steam version on a real Windows machine. It publishes nothing.
+name: Test the Steam version
+on:
+  workflow_dispatch:
+  push:
+    paths: ['steam/**', '.github/workflows/steam-app-test.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { part: [solo, rooms] } }
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: steam, shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: node build.js
+      - run: node test.js win32 ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.part }}", path: steam/shots }
