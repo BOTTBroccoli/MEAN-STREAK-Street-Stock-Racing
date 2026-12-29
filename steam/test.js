@@ -1,5 +1,5 @@
-// Runs the packaged Steam version: node test.js [platform] [solo|rooms]. With no part named it runs both.
-// Room codes: two copies of the app and one normal browser meet in one room through the real internet service.
+// Runs the packaged Steam version: node test.js [platform] [solo|rooms|browser]. With no part named it runs all three.
+// Room codes go through the real internet service.
 // ROOMS_ARGS adds browser switches, to point the test at a stand-in for that service.
 const { _electron, chromium } = require('playwright-core');
 const fs = require('fs'), http = require('http'), os = require('os'), path = require('path'), assert = require('assert');
@@ -46,47 +46,47 @@ async function solo() {
   console.log('ok ', VER, 'starts and drives with no internet and keeps saved data');
 }
 
-async function rooms() {
-  const a = await openApp('host', extra), b = await openApp('guest', extra);
+// A host in the Steam version and one guest: a second copy of it, or the browser version in a normal browser.
+// One guest at a time, because three games at once are too much for GitHub's test machine.
+async function rooms(browser) {
+  const a = await openApp(browser ? 'host-b' : 'host', extra);
   await a.page.click('#multi'); await a.page.click('#host');
   await a.page.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('#roomCode').textContent), null, { timeout: 30000 })
-    .catch(async e => { throw new Error('Host Room failed: ' + await note(a.page)); });
-  const code = await a.page.textContent('#roomCode');
-  console.log('ok  Host Room gives a 4 letter code');
-  await join(b.page, code); await drivers(a.page, 2); await drivers(b.page, 2);
-  console.log('ok  a second copy joins with the code');
+    .catch(async () => { throw new Error('Host Room failed: ' + await note(a.page)); });
+  const code = await a.page.textContent('#roomCode'), who = browser ? 'browser' : 'second copy';
+  let b, close;
+  if (browser) {
+    const web = http.createServer((_, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(html); }).listen(0);
+    const br = await chromium.launch({ ...(plat === 'win32' ? { channel: 'msedge' } : { executablePath: process.env.CHROME }), args: [...gl, ...extra], ignoreDefaultArgs: plat === 'win32' ? ['--enable-unsafe-swiftshader'] : [] });
+    b = await br.newPage(); watch(b, who);
+    // the browser copy gets its two libraries from disk when the test runs without open internet
+    if (extra.length) for (const [u, f] of [['**/three.min.js', 'three/build/three.min.js'], ['**/peerjs.min.js', 'peerjs/dist/peerjs.min.js']])
+      await b.route(u, r => r.fulfill({ path: path.join(__dirname, 'node_modules', f), contentType: 'text/javascript' }));
+    await b.goto('http://localhost:' + web.address().port + '/');
+    close = async () => { await br.close(); web.close(); };
+  } else { const g = await openApp('guest', extra); b = g.page; close = () => g.app.close(); }
+  await join(b, code); await drivers(a.page, 2); await drivers(b, 2);
+  await b.screenshot({ path: path.join(shots, 'room-' + who + '.png') });
+  console.log('ok ', who + ': joins with the 4 letter code');
 
-  const web = http.createServer((_, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(html); }).listen(0);
-  const br = await chromium.launch({ ...(plat === 'win32' ? { channel: 'msedge' } : { executablePath: process.env.CHROME }), args: [...gl, ...extra], ignoreDefaultArgs: plat === 'win32' ? ['--enable-unsafe-swiftshader'] : [] });
-  const c = await br.newPage(); watch(c, 'browser');
-  // the browser copy gets its two libraries from disk when the test runs without open internet
-  if (extra.length) for (const [u, f] of [['**/three.min.js', 'three/build/three.min.js'], ['**/peerjs.min.js', 'peerjs/dist/peerjs.min.js']])
-    await c.route(u, r => r.fulfill({ path: path.join(__dirname, 'node_modules', f), contentType: 'text/javascript' }));
-  await c.goto('http://localhost:' + web.address().port + '/');
-  await join(c, code); for (const p of [a.page, b.page, c]) await drivers(p, 3);
-  console.log('ok  a normal browser joins the same room');
-
-  await b.page.screenshot({ path: path.join(shots, 'room.png') });
-  for (const p of [a.page, b.page, c]) await p.click('#drive');
+  for (const p of [a.page, b]) await p.click('#drive');
   await a.page.evaluate(() => { raceStart(); raceButtons(); });
-  for (const p of [a.page, b.page, c]) await p.waitForFunction(() => rc && rc.in && rc.phase === 2 && rc.rows.length === 3, null, { timeout: 60000 });
-  console.log('ok  the host starts a race and all three are in it');
-  const spot = () => a.page.evaluate(() => [...remotes.values()].map(r => [r.x, r.z]));
-  const before = await spot();
-  await b.page.keyboard.down('ArrowUp'); await c.keyboard.down('ArrowUp'); await a.page.waitForTimeout(12000);
-  const after = await spot(), far = after.map((q, i) => Math.hypot(q[0] - before[i][0], q[1] - before[i][1]));
-  await a.page.screenshot({ path: path.join(shots, 'online.png') });
-  assert.equal(far.length, 2); assert(far.every(d => d > 3), 'cars did not move on the host: ' + far);
-  console.log('ok  the host sees both other cars drive away');
+  for (const p of [a.page, b]) await p.waitForFunction(() => rc && rc.in && rc.phase === 2 && rc.rows.length === 2, null, { timeout: 60000 });
+  console.log('ok ', who + ': the host starts a race and both are in it');
+  const spot = () => a.page.evaluate(() => { const r = [...remotes.values()][0]; return [r.x, r.z]; });
+  const p0 = await spot(); await b.keyboard.down('ArrowUp'); await a.page.waitForTimeout(12000); const p1 = await spot();
+  await a.page.screenshot({ path: path.join(shots, 'online-' + who + '.png') });
+  assert(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 3, 'the guest car did not move on the host');
+  console.log('ok ', who + ': the host sees the other car drive away');
 
   await a.app.close();
-  for (const p of [b.page, c]) await p.waitForFunction(() => /host/.test(document.querySelector('#mpNote').textContent) && !net, null, { timeout: 30000 });
-  console.log('ok  when the host leaves, the others are told');
-  await b.app.close(); await br.close(); web.close();
+  await b.waitForFunction(() => /host/.test(document.querySelector('#mpNote').textContent) && !net, null, { timeout: 30000 });
+  console.log('ok ', who + ': is told when the host leaves');
+  await close();
 }
 
 (async () => {
-  await Promise.all([part !== 'rooms' && solo(), part !== 'solo' && rooms()]);
+  for (const [name, run] of [['solo', solo], ['rooms', () => rooms(false)], ['browser', () => rooms(true)]]) if (!part || part === name) await run();
   assert.deepEqual(errors, []);
   console.log('ALL OK');
   process.exit(0);

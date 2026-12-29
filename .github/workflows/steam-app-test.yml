@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   test:
-    strategy: { fail-fast: false, matrix: { part: [solo, rooms] } }
+    strategy: { fail-fast: false, matrix: { part: [solo, rooms, browser] } }
     runs-on: windows-latest
     timeout-minutes: 20
     defaults: { run: { working-directory: steam, shell: bash } }
