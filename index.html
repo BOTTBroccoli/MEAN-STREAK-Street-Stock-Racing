@@ -96,7 +96,7 @@ b{color:#ffd21f}
 @media(orientation:portrait){#stage.touch #rev{bottom:20%}}
 </style></head><body>
 <div id="stage" class="menu">
-<div id="ver">v0.18.0 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
+<div id="ver">v0.19.0 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
 <div class="box" id="spot"></div>
 <div class="box" id="flag"></div><div class="box" id="pitbox"><div id="pitTime"></div><button id="pitT"></button> <button id="pitR"></button></div><div id="incident" role="status"></div><button id="skip"></button>
 <div id="msg"><div><strong>MEAN STREAK</strong><em>Street Stock Racing</em><br><span id="hint">Click anywhere to turn on sound</span></div>
@@ -135,6 +135,8 @@ b{color:#ffd21f}
 <h2>Graphics</h2><label>Resolution<select id="res"><option value="320">PS1 sharp (480×360, fills screen)</option><option value="360">PS1 (560×420, smoothed)</option><option value="640">Retro (640×480)</option><option value="960">High (960×720)</option><option value="native">Native screen</option></select></label>
 <label>PS1 wobble<button id="wobble">Off</button></label>
 <label>Automatic resolution (lowers it if the game runs slow) <span id="autoNum"></span><button id="autoBtn">On</button></label>
+<label>VSync (off: more FPS and less delay, uses more power)<button id="vsyncBtn">On</button></label>
+<label>FPS limit <span id="fpsMaxNum"></span><input type="range" id="fpsMax" min="30" max="245" step="5" aria-label="FPS limit, 30 to unlimited"></label>
 <label>FPS counter<button id="fpsBtn">On</button></label>
 <label>Background scenery<button id="scene">On</button></label>
 <label>Fullscreen<button id="full">Off</button></label><div id="fullNote" role="status"></div>
@@ -1310,7 +1312,7 @@ function v8Voice(dest){
   src.connect(sh);sh.connect(body);body.connect(bark);bark.connect(lp);lp.connect(dest);src.start(0,Math.random()*.5);
   return{src,lp};
 }
-const opt={auto:true,smooth:90,wheel:true,ramp:700,seat:25,bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
+const opt={auto:true,smooth:90,wheel:true,ramp:700,seat:25,bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,vsync:true,fpsMax:0,manual:false};
 try{const s=JSON.parse(localStorage.getItem('sn-settings'));if(s){if(s.biasV!==2){delete s.bias;delete s.biasV} /* old 52-62 range */
   Object.assign(opt,s,{vol:Object.assign(opt.vol,s.vol)})}}catch(e){}
 if(!opt.cal||!opt.cal.steer)opt.cal=null;
@@ -1437,6 +1439,8 @@ if(isPhone)document.documentElement.classList.add('phone');
 // or a slow processor) the full size comes back and it stops trying. When it helps, it then tries 75%.
 const auto={scale:1,mode:'watch',n:0,t:0,slow:0,base:0};
 function autoSet(scale,mode){auto.scale=scale;auto.mode=mode;auto.n=-20;auto.t=0;sizeView();autoText()} // skip 20 frames after a change
+// slower than this many ms a frame counts as slow: 50 FPS, or a bit under the player's own FPS limit when that is lower
+const slowMs=()=>Math.max(20,opt.fpsMax?1150/opt.fpsMax:0);
 function autoReset(){auto.slow=0;autoSet(1,'watch')}
 function autoText(){$('autoBtn').textContent=opt.auto?'On':'Off';$('autoNum').textContent=opt.auto&&auto.scale<1?'now '+auto.scale*100+'%':''}
 function autoRes(ms){
@@ -1444,9 +1448,9 @@ function autoRes(ms){
   if(ms>400){auto.n=-20;auto.t=0;return}         // a tab switch or a loading hitch, not the usual speed
   if(++auto.n<=0)return;auto.t+=ms;if(auto.n<90)return;
   const avg=auto.t/auto.n;auto.n=0;auto.t=0;
-  if(auto.mode==='half'){if(avg>auto.base*.9)autoSet(1,'stop');else if(avg<20)autoSet(.75,'most');else autoSet(.5,'stop')}
-  else if(auto.mode==='most'){if(avg>20)autoSet(.5,'stop');else auto.mode='keep'}
-  else if(avg<=20)auto.slow=0;
+  if(auto.mode==='half'){if(avg>auto.base*.9)autoSet(1,'stop');else if(avg<slowMs())autoSet(.75,'most');else autoSet(.5,'stop')}
+  else if(auto.mode==='most'){if(avg>slowMs())autoSet(.5,'stop');else auto.mode='keep'}
+  else if(avg<=slowMs())auto.slow=0;
   else if(++auto.slow>1){auto.slow=0;if(auto.mode==='keep')autoSet(.5,'stop');else{auto.base=avg;autoSet(.5,'half')}}
 }
 function sizeView(){
@@ -1473,7 +1477,7 @@ function applySettings(){
   opt.seat=Number.isFinite(+opt.seat)?Math.max(0,Math.min(28,Math.round(+opt.seat))):25;$('seat').value=opt.seat;$('seatNum').textContent=opt.seat?opt.seat+' cm':'Original';
   opt.ramp=Math.max(100,Math.min(1500,+opt.ramp||700));$('ramp').value=opt.ramp;$('rampNum').textContent=(opt.ramp/1000).toFixed(1)+' s';
   $('tSteer').textContent=opt.wheel?'Wheel':'Arrows';if($('pad').classList)$('pad').classList.toggle('wheel',!!opt.wheel);
-  $('res').value=opt.res;$('wobble').textContent=opt.wobble?'On':'Off';$('touchBtn').textContent=opt.touch?'On':'Off';if($('stage').classList)$('stage').classList.toggle('touch',!!opt.touch);$('fpsBtn').textContent=opt.fps?'On':'Off';autoText();$('fps').style.display=opt.fps?'block':'none';$('shifting').textContent=manual?'Manual':'Automatic';$('trans').textContent='Shifting: '+(manual?'manual':'automatic');
+  $('res').value=opt.res;$('wobble').textContent=opt.wobble?'On':'Off';$('touchBtn').textContent=opt.touch?'On':'Off';if($('stage').classList)$('stage').classList.toggle('touch',!!opt.touch);$('fpsBtn').textContent=opt.fps?'On':'Off';$('vsyncBtn').textContent=opt.vsync?'On':'Off';opt.fpsMax=+opt.fpsMax>=30&&+opt.fpsMax<=240?+opt.fpsMax:0;$('fpsMax').value=opt.fpsMax||245;$('fpsMaxNum').textContent=opt.fpsMax||'Unlimited';autoText();$('fps').style.display=opt.fps?'block':'none';$('shifting').textContent=manual?'Manual':'Automatic';$('trans').textContent='Shifting: '+(manual?'manual':'automatic');
   for(const i of document.querySelectorAll('#settings input[data-vol]'))i.value=opt.vol[i.dataset.vol];
   drawBinds();drawPads();
   try{localStorage.setItem('sn-settings',JSON.stringify(opt))}catch(e){}
@@ -1610,6 +1614,8 @@ $('mins').onchange=e=>{opt.mins=e.target.value;applySettings()};$('session').onc
 $('again').onclick=()=>start(session==='qualifying'?'race':session==='online'?'online':undefined);$('resMenu').onclick=()=>showMenu();
 $('scene').onclick=()=>{opt.scenery=!opt.scenery;applySettings()};
 $('wobble').onclick=()=>{opt.wobble=!opt.wobble;applySettings()};
+$('vsyncBtn').onclick=()=>{opt.vsync=!opt.vsync;autoReset();applySettings()};
+$('fpsMax').oninput=()=>{const n=+$('fpsMax').value;opt.fpsMax=n>240?0:n;autoReset();applySettings()};
 $('fpsBtn').onclick=()=>{opt.fps=!opt.fps;applySettings()};
 for(const i of document.querySelectorAll('#settings input[data-vol]'))i.oninput=()=>{opt.vol[i.dataset.vol]=+i.value;applySettings()};
 for(const b of document.querySelectorAll('#msg button,#pause button,#settings button')){b.addEventListener('click',()=>blip(880));b.addEventListener('mouseenter',()=>blip(440))}
@@ -1884,8 +1890,28 @@ function blend2(a,b,t){
 // frames drawn, averaged over half a second
 let fpsFrames=0,fpsSince=0;
 function countFps(now){fpsFrames++;const t=now-fpsSince;if(t<500)return;if(opt.fps)$('fps').textContent=Math.round(fpsFrames*1000/t)+' FPS';fpsFrames=0;fpsSince=now}
+// Frame pacing. VSync on: one frame per screen refresh. VSync off: the next frame starts as soon as the last one is done.
+// The FPS limit skips or delays frames in both. Physics always runs in its own 1/120 s steps, so none of this changes the driving.
+let dueAt=0;const fences=[],GL=ren.getContext&&ren.getContext(),
+  chan=typeof MessageChannel==='function'?new MessageChannel():null,post=()=>chan.port2.postMessage(0);
+if(chan)chan.port1.onmessage=()=>tick(performance.now());
+function nextTick(){
+  if(opt.vsync||!chan||document.hidden)return requestAnimationFrame(tick); // a hidden tab rests
+  const wait=opt.fpsMax?dueAt-performance.now():0;wait>7?setTimeout(post,wait-6):post(); // timers are coarse, so stop short and poll the rest
+}
+// wait for the graphics chip to finish the last frame: a queue of frames adds steering delay and uneven motion
+function gpuBusy(){
+  while(fences.length){const f=GL.clientWaitSync(fences[0],0,0);if(f===GL.TIMEOUT_EXPIRED)break;GL.deleteSync(fences.shift())}
+  return fences.length>0;
+}
+function tick(now){
+  if(opt.fpsMax&&now<dueAt-(opt.vsync?2:0)||!opt.vsync&&gpuBusy()){nextTick();return}
+  dueAt=opt.fpsMax?Math.max(dueAt+1000/opt.fpsMax,now):0;
+  nextTick();loop(now);
+  if(!opt.vsync&&GL&&GL.fenceSync){const f=GL.fenceSync(GL.SYNC_GPU_COMMANDS_COMPLETE,0);if(f)fences.push(f);GL.flush()}
+}
 function loop(now){
-  requestAnimationFrame(loop);countFps(now);touchUi();
+  countFps(now);touchUi();
   gamepad(now);
   if(pending){const k=pending;pending=null;start(k)}
   const dt=Math.max(0,Math.min(.05,(now-then)/1000));autoRes(now-then);then=now;
@@ -2195,5 +2221,5 @@ function netFrame(dt){
 }
 applyPaint();
 applySettings();showMenu();
-requestAnimationFrame(loop);
+requestAnimationFrame(tick);
 </script></body></html>
