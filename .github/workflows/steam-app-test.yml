@@ -18,7 +18,13 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: node build.js
-      - run: node test.js win32 ${{ matrix.part }}
+      - run: curl -sS -m 15 https://0.peerjs.com/peerjs/id || true
+      # The log goes through a file, so a window left open after a failure cannot hold up the job.
+      - run: |
+          mkdir -p shots; code=0
+          timeout 280 node test.js win32 ${{ matrix.part }} > shots/log.txt 2>&1 < /dev/null || code=$?
+          cat shots/log.txt; taskkill //F //T //IM "MEAN STREAK.exe" > /dev/null 2>&1 || true
+          exit $code
         timeout-minutes: 6
       - uses: actions/upload-artifact@v4
         if: always()
