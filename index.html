@@ -96,7 +96,7 @@ b{color:#ffd21f}
 @media(orientation:portrait){#stage.touch #rev{bottom:20%}}
 </style></head><body>
 <div id="stage" class="menu">
-<div id="ver">v0.17.2 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
+<div id="ver">v0.17.3 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
 <div class="box" id="spot"></div>
 <div class="box" id="flag"></div><div class="box" id="pitbox"><div id="pitTime"></div><button id="pitT"></button> <button id="pitR"></button></div><div id="incident" role="status"></div><button id="skip"></button>
 <div id="msg"><div><strong>MEAN STREAK</strong><em>Street Stock Racing</em><br><span id="hint">Click anywhere to turn on sound</span></div>
@@ -1873,7 +1873,9 @@ function loop(now){
   spotter(dt);sw.rotation.x=-steer*lockAngle(); /* front angle x ratio */poseArms(-steer*lockAngle());tach(rpm);
   // head on a damped spring: thrown outward in turns, forward under braking
   for(const[k,t]of[['z',latF*.005],['x',-axF*.007]]){hv[k]+=((t-head[k])*90-hv[k]*12)*dt;head[k]+=hv[k]*dt}
-  if(camMode===0){car.updateMatrixWorld();car.localToWorld(cam.position.set(-.45+head.x,1.38,-.4+head.z));
+  // steering by touch on a sideways screen: the seat is 25 cm further right, which brings the wheel nearer the left thumb
+  const seatZ=opt.touch&&opt.wheel&&cam.aspect>1?-.15:-.4;
+  if(camMode===0){car.updateMatrixWorld();car.localToWorld(cam.position.set(-.45+head.x,1.38,seatZ+head.z));
     cam.quaternion.copy(car.quaternion);cam.rotateY(-PI/2);cam.rotateX(-.07-head.x*.3);cam.rotateZ(-head.z*.4)}
   else if(camMode===1){cam.position.copy(car.position).addScaledVector(up,1.75).addScaledVector(fw,.1);cam.up.copy(up);cam.lookAt(goal.copy(cam.position).addScaledVector(fw,10).addScaledVector(up,-.8))}
   else{
