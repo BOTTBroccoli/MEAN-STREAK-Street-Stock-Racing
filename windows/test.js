@@ -8,8 +8,9 @@ const shots = path.join(__dirname, 'shots'); fs.mkdirSync(shots, { recursive: tr
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-'));
 
 async function run(data, offline, fn) {
-  const args = ['--user-data-dir=' + path.join(tmp, data), '--enable-unsafe-swiftshader'];
-  if (plat === 'linux') args.push('--no-sandbox');
+  const args = ['--user-data-dir=' + path.join(tmp, data)];
+  // Never use the swiftshader switch on Windows: it swaps Windows' own drawing for one about 4 times slower.
+  if (plat === 'linux') args.push('--no-sandbox', '--enable-unsafe-swiftshader');
   if (offline) args.push('--proxy-server=127.0.0.1:1');
   const app = await _electron.launch({ executablePath: exe, args });
   const page = await app.firstWindow(), errors = [];
