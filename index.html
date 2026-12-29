@@ -53,6 +53,7 @@ b{color:#ffd21f}
 #pad>div.pedals{display:grid;grid-template-columns:auto auto}
 #pad button[data-shift]{height:clamp(44px,13vmin,72px);font-size:clamp(12px,3.6vmin,18px)}
 #twheel{width:clamp(120px,35vmin,190px);height:clamp(120px,35vmin,190px);pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}#twheel svg{width:100%;height:100%;display:block;pointer-events:none}
+#pad.cockpit>#twheel{position:fixed;border-radius:50%}#pad.cockpit>#twheel svg{visibility:hidden}#pad.cockpit>div.pedals{margin-left:auto;position:relative;z-index:1} /* touch area over the car's own wheel */
 #pad:not(.wheel)>#twheel,#pad.wheel>div.arrows{display:none}
 #pad button.on{background:#b3161bcc;border-color:#ffd21f}
 #tPause{display:none;position:absolute;right:2%;top:40%;z-index:40;width:44px;height:44px;border-radius:10px;font:bold 16px Arial,sans-serif;color:#fff;background:#0006;border:2px solid #fffa;touch-action:none}
@@ -95,7 +96,7 @@ b{color:#ffd21f}
 @media(orientation:portrait){#stage.touch #rev{bottom:20%}}
 </style></head><body>
 <div id="stage" class="menu">
-<div id="ver">v0.17.1 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
+<div id="ver">v0.17.2 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
 <div class="box" id="spot"></div>
 <div class="box" id="flag"></div><div class="box" id="pitbox"><div id="pitTime"></div><button id="pitT"></button> <button id="pitR"></button></div><div id="incident" role="status"></div><button id="skip"></button>
 <div id="msg"><div><strong>MEAN STREAK</strong><em>Street Stock Racing</em><br><span id="hint">Click anywhere to turn on sound</span></div>
@@ -1613,9 +1614,24 @@ $('pad').oncontextmenu=e=>e.preventDefault();
 // touch wheel: slide the thumb sideways from where it landed; let go and it centers
 const wheelTouch={id:null,x0:0,v:0};
 // thumb travel from center to full lock: longer at low sensitivity, but never past the edge of the screen
+// the same distances whether the touch area is the car's own wheel or the drawn one in the corner
 function wheelTravel(){
-  const b=$('twheel').getBoundingClientRect(),base=b.width*.45||70;
-  return Math.max(base,Math.min(base*(1+1.7*Math.max(0,1-opt.sens/100)),b.left+b.width/2-8));
+  const w=Math.max(120,Math.min(190,Math.min(innerWidth,innerHeight)*.35)),base=w*.45;
+  return Math.max(base,Math.min(base*(1+1.7*Math.max(0,1-opt.sens/100)),(parseFloat(getComputedStyle($('pad')).paddingLeft)||12)+w/2-8));
+}
+// in the driver's seat, touch steering sits on the car's own wheel; the other cameras can't see it, so they keep the drawn one
+const wheelAt={cockpit:null,t:0,a:new T.Vector3(),b:new T.Vector3(),c:new T.Vector3()};
+function placeWheel(now){
+  if(!touchShown||!opt.wheel||wheelTouch.id!==null)return;
+  const on=camMode===0,g=$('twheel');
+  if(on===wheelAt.cockpit&&(!on||now-wheelAt.t<250))return; // a few times a second is plenty
+  wheelAt.t=now;
+  if(on!==wheelAt.cockpit){wheelAt.cockpit=on;$('pad').classList.toggle('cockpit',on);if(!on){g.style.left=g.style.top=g.style.width=g.style.height='';return}}
+  // hub, rim edge and rim top as seen on screen; .3 is the rim plus a little room for the thumb
+  cam.updateMatrixWorld();const box=ren.domElement.getBoundingClientRect(),
+    see=(v,y,z)=>{inner.localToWorld(v.set(.2,.98+y,-.4+z)).project(cam);v.x=box.left+(v.x+1)/2*box.width;v.y=box.top+(1-v.y)/2*box.height;return v},
+    o=see(wheelAt.a,0,0),e=see(wheelAt.b,0,.3),u=see(wheelAt.c,.3,0),rx=Math.abs(e.x-o.x),ry=Math.abs(u.y-o.y);
+  g.style.left=Math.round(o.x-rx)+'px';g.style.top=Math.round(o.y-ry)+'px';g.style.width=Math.round(rx*2)+'px';g.style.height=Math.round(ry*2)+'px';
 }
 function wheelSet(v){wheelTouch.v=v;const g=$('twheel');if(g.firstElementChild&&g.firstElementChild.style)g.firstElementChild.style.transform='rotate('+v*120+'deg)';if(g.setAttribute)g.setAttribute('aria-valuenow',Math.round(v*100))}
 function wheelEnd(){wheelTouch.id=null;wheelSet(0)}
@@ -1871,7 +1887,7 @@ function loop(now){
     filt.frequency.setTargetAtTime(700+rpm*.35+thr*1800,t,.05);
     vol.gain.setTargetAtTime(stalled?0:.2+.18*thr,t,.03)}
   if(sq)sq.gain.setTargetAtTime(Math.min(.35,Math.max(0,slip-.07)*3),ac.currentTime,.05);
-  draw();
+  draw();placeWheel(performance.now());
   put(now2);
 }
 {const still=new Map(),steady=o=>{if(!o.material||o.material.userData&&o.material.userData.paint||!o.material.isMeshPhongMaterial&&!o.material.isMeshBasicMaterial)return;if(!still.has(o.material))still.set(o.material,o.material.clone());o.material=still.get(o.material)};
