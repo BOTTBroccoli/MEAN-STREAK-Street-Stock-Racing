@@ -19,6 +19,7 @@ jobs:
       - run: npm ci
       - run: node build.js
       - run: node test.js win32 ${{ matrix.part }}
+        timeout-minutes: 6
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.part }}", path: steam/shots }

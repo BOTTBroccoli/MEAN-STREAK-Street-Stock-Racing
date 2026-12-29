@@ -10,12 +10,15 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-'));
 const html = fs.readFileSync(path.join(__dirname, 'game', 'index.html'), 'utf8');
 const VER = /id="ver">(v[\d.]+)/.exec(html)[1];
 const extra = (process.env.ROOMS_ARGS || '').split('|').filter(Boolean);
-const gl = ['--enable-unsafe-swiftshader', ...(plat === 'linux' ? ['--no-sandbox'] : [])];
-const errors = [];
+// Windows picks its own renderer; forcing this software one there makes it several times slower.
+const gl = plat === 'linux' ? ['--enable-unsafe-swiftshader', '--no-sandbox'] : [];
+const errors = [], open = new Set();
+
 const watch = (page, who) => page.on('pageerror', e => errors.push(who + ': ' + e));
 
 async function openApp(data, args = []) {
   const app = await _electron.launch({ executablePath: exe, args: ['--user-data-dir=' + path.join(tmp, data), ...gl, ...args] });
+  open.add(app.process());
   const page = await app.firstWindow(); watch(page, data);
   await page.waitForURL('game://app/', { timeout: 60000 });
   await page.waitForFunction(() => window.THREE && document.querySelector('#stage canvas'));
@@ -54,7 +57,7 @@ async function rooms() {
   console.log('ok  a second copy joins with the code');
 
   const web = http.createServer((_, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(html); }).listen(0);
-  const br = await chromium.launch({ ...(plat === 'win32' ? { channel: 'msedge' } : { executablePath: process.env.CHROME }), args: [...gl, ...extra] });
+  const br = await chromium.launch({ ...(plat === 'win32' ? { channel: 'msedge' } : { executablePath: process.env.CHROME }), args: [...gl, ...extra], ignoreDefaultArgs: plat === 'win32' ? ['--enable-unsafe-swiftshader'] : [] });
   const c = await br.newPage(); watch(c, 'browser');
   // the browser copy gets its two libraries from disk when the test runs without open internet
   if (extra.length) for (const [u, f] of [['**/three.min.js', 'three/build/three.min.js'], ['**/peerjs.min.js', 'peerjs/dist/peerjs.min.js']])
@@ -87,4 +90,7 @@ async function rooms() {
   assert.deepEqual(errors, []);
   console.log('ALL OK');
   process.exit(0);
-})().catch(e => { console.error(e, errors); process.exit(1); });
+})().catch(stop);
+// Left running, the app's windows would keep the test from ending.
+function stop(e) { console.error(e, errors); for (const p of open) p.kill(); process.exit(1); }
+setTimeout(() => stop(new Error('The test took more than 4 minutes')), 240000);
