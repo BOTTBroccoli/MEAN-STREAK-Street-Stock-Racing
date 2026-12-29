@@ -51,8 +51,11 @@ async function run(data, offline, fn) {
     await p.evaluate(() => loadPeer()); assert(await p.evaluate(() => !!window.Peer)); console.log('ok  online library loads from the app');
     await p.click('#go'); await p.keyboard.down('ArrowUp'); await p.waitForTimeout(9000);
     await p.screenshot({ path: path.join(shots, 'race.png') });
+    if (process.env.AFTER_RACE) require('child_process').execSync(process.env.AFTER_RACE, { stdio: 'inherit' });
     if (plat === 'linux') return; // the test screen here has no window manager, so no full screen
-    await p.keyboard.press('F11'); await p.waitForTimeout(1500);
+    // sent through the window: keys from the test tool itself skip the app's own F11 handling
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyDown', keyCode: 'F11' }));
+    await p.waitForTimeout(1500);
     assert(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen())); console.log('ok  F11 full screen');
   });
   console.log('ALL OK');
