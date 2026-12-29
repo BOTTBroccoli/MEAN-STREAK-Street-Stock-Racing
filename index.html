@@ -96,7 +96,7 @@ b{color:#ffd21f}
 @media(orientation:portrait){#stage.touch #rev{bottom:20%}}
 </style></head><body>
 <div id="stage" class="menu">
-<div id="ver">v0.17.4 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
+<div id="ver">v0.18.0 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
 <div class="box" id="spot"></div>
 <div class="box" id="flag"></div><div class="box" id="pitbox"><div id="pitTime"></div><button id="pitT"></button> <button id="pitR"></button></div><div id="incident" role="status"></div><button id="skip"></button>
 <div id="msg"><div><strong>MEAN STREAK</strong><em>Street Stock Racing</em><br><span id="hint">Click anywhere to turn on sound</span></div>
@@ -575,7 +575,7 @@ poseArms(0);
 
 // AI pack, driven in track coordinates (s along, d across)
 const wrap=a=>((a%LEN)+LEN*1.5)%LEN-LEN/2;
-const ai=[[0xc22222,0x222222,'3'],[0xeeeeee,0xc22222,'28'],[0x118844,0xeeeeee,'7'],[0xee7700,0x222222,'44'],[0x7722aa,0xf2b705,'11'],[0x22aacc,0xeeeeee,'52'],[0x222222,0xc22222,'9']].map(([c,c2,n])=>{const m=new T.Group();scene.add(m);const skin=makeCar(m,c,c2,c2,n);skin.set({hood:+n%7});for(const x of[1.45,-1.45])for(const z of[.93,-.93])wheel(x,z,m);return{m,num:n}});
+const ai=[[0xc22222,0x222222,'3'],[0xeeeeee,0xc22222,'28'],[0x118844,0xeeeeee,'7'],[0xee7700,0x222222,'44'],[0x7722aa,0xf2b705,'11'],[0x22aacc,0xeeeeee,'52'],[0x222222,0xc22222,'9'],[0x1d3f9a,0xffffff,'17'],[0xf2b705,0x222222,'66']].map(([c,c2,n])=>{const m=new T.Group();scene.add(m);const skin=makeCar(m,c,c2,c2,n);skin.set({hood:+n%7});for(const x of[1.45,-1.45])for(const z of[.93,-.93])wheel(x,z,m);return{m,num:n}});
 // ---- scenery ----
 mark=scene.children.length;
 const sail=new T.Group();
@@ -884,7 +884,8 @@ function setupSession(){
   pace.d=0;pace.v=17;pace.m.visible=false;
   if(session==='practice'){
     parkPlayer();
-    ai.forEach(c=>{const sx=stallX(c);place(c,sx,39.7-R);c.tot=sx;c.exit={wait:3+(54-sx)/12*2.2}});
+    ai.forEach((c,i)=>{if(i>6){const s=LEN/2+30*(i-7);place(c,s,lineD(s));c.v=30;c.tot=s;return} // the 8 stalls are taken: these two are already out on the track
+      const sx=stallX(c);place(c,sx,39.7-R);c.tot=sx;c.exit={wait:3+(54-sx)/12*2.2}});
     say('Practice is open.');
   }else if(session==='qualifying'){
     parkPlayer();qual={lap:0,times:[],done:0};
@@ -1017,6 +1018,10 @@ function toRail(c){const p=c.p;if(!p)return;const f=frame(c.s),yaw=Math.atan2(Ma
 function fromPhysics(c,before){const p=c.p,q=locate(p.x,p.z),f=frame(q.s),yaw=p.h-Math.atan2(f.nx,f.nz),co=Math.cos(yaw),sn=Math.sin(yaw);
   c.tot+=wrap(q.s-before);c.s=(q.s+LEN)%LEN;c.d=q.d;c.v=Math.max(0,co*p.vel-sn*p.v);c.dd=-sn*p.vel-co*p.v;
   c.spinA=Math.atan2(Math.sin(yaw+Math.atan2(c.dd,Math.max(c.v,8))),Math.cos(yaw+Math.atan2(c.dd,Math.max(c.v,8))))}
+// how hard he can press the gas before the rear tyres let go: less in a low gear, less while they are busy cornering
+function footroom(p,k){
+  const G=9.81,lat=Math.min(.95,p.vel*Math.max(Math.abs(p.vel*k),Math.abs(p.r))/19),grip=1520*G*.52*1.45;
+  return Math.max(.15,grip*.85*Math.sqrt(1-lat*lat)/(488*GR[p.gear]*FINAL/TIRE))}
 // steering, gas and brake for one computer driver, from what he can see
 function drivers(c,dt,goalD,limit){
   const p=c.p,q=locate(p.x,p.z),f=frame(q.s),track=Math.atan2(f.nx,f.nz),e=Math.atan2(Math.sin(p.h-track),Math.cos(p.h-track)),sp=Math.hypot(p.vel,p.v);
@@ -1036,8 +1041,8 @@ function drivers(c,dt,goalD,limit){
       slide=Math.atan2(p.v+1.35*p.r,Math.max(p.vel,6)),del=Math.max(slide-.2,Math.min(slide+.2,free));
     turn=Math.max(-1,Math.min(1,del*12/PI));
     const want=Math.min(limit,PROFILE(q.s+Math.max(0,p.vel)*.45)*c.skill),over=want-p.vel;
-    gas=p.stalled?1:Math.max(0,Math.min(1,over*.6+.25))*(over>-1?1:0)*(Math.abs(p.r-p.vel*k)<.25?1:.25);
-    brake=over<-1.5&&!p.stalled?Math.min(1,(-over-1.5)*.25):0;
+    gas=Math.min(footroom(p,k),Math.max(0,Math.min(1,over*.6+.25))*(over>-1?1:0)*(Math.abs(p.r-p.vel*k)<.25?1:.25));
+    brake=over<-1.5?Math.min(Math.abs(slide)>.12?.35:1,(-over-1.5)*.25):0; // eases off the brake if the tail is moving
     // caught out: every driver reacts a little differently, every time
     if(p.loose){if(!c.lost){c.lost=.08+Math.random()*.32;c.held=p.steer;c.hands=.05+Math.random()*.14}if((c.lost=Math.max(.001,c.lost-dt))>.001){turn=c.held;brake=0}else gas*=.4}
     else{c.lost=0;c.hands=.12}
@@ -1182,7 +1187,50 @@ function give(P,Js,Jd,torque){
     if(Math.abs(dw)>.45&&Math.abs(q.vel)>10){q.loose=true;q.spinT=Math.max(q.spinT,.3+Math.min(1.5,Math.abs(dw))*.6)}}
   else{const lim=(k,n)=>Math.max(-n,Math.min(n,k));o.v=Math.max(0,o.v+dvs);o.dd=lim((o.dd||0)+dvd,6);o.pd=lim((o.pd||0)+dvd*.5,3)} // slow formation running
 }
-function grid(){spinT=0;loose=false;hold=1;pitch=0;ai.forEach((c,i)=>{if(c.dz){c.dz=null;dent(c.m,{front:0,rear:0,left:0,right:0})}c.p=null;c.spinA=c.immune=0;c.skill=.935+((i*3%7)*.3)*.017;c.aggr=[.2,.85,.5,1,0,.7,.35][i%7]; /* 0 careful, 1 pushy */c.hands=.12;const k=i+1;c.s=-8+(k>>1)*7;c.d=k%2?2.2:-2;c.tot=c.s;c.v=0;c.pd=0;c.pace=(i*3%7)*.3;c.inc=c.chain=c.sev=0;c.out=false;c.exit=c.ahead=c.partner=c.best=c.lapN=undefined;c.mark=c.done=undefined;if(c.m)c.m.visible=true})}
+function grid(){spinT=0;loose=false;hold=1;pitch=0;ai.forEach((c,i)=>{if(c.dz){c.dz=null;dent(c.m,{front:0,rear:0,left:0,right:0})}c.p=null;c.off=undefined;c.pickOf=null;c.spinA=c.immune=0;c.skill=.935+((i*3%7)*.3)*.017;c.aggr=[.2,.85,.5,1,0,.7,.35][i%7]; /* 0 careful, 1 pushy */c.hands=.12;const k=i+1;c.s=-8+(k>>1)*7;c.d=k%2?2.2:-2;c.tot=c.s;c.v=0;c.pd=0;c.pace=(i*3%7)*.3;c.inc=c.chain=c.sev=0;c.out=false;c.exit=c.ahead=c.partner=c.best=c.lapN=undefined;c.mark=c.done=undefined;if(c.m)c.m.visible=true})}
+// ---- racecraft: where one computer driver wants to be on the track, and how fast he dares go behind what is ahead ----
+const SIDE=.9,LOW=-7,HIGH=5.3; // the usable width, from the apron to a car's width off the wall
+function racecraft(c,all,dt){
+  const a=c.aggr,line=lineD(c.s),starting=started&&session==='race'&&c.tot<0;
+  let limit=99,lo=LOW,hi=HIGH,block=null,first=1e9,coming=false;
+  const pace_=Math.max(c.v,8),reach=35+c.v*c.v/9; // looks as far ahead as he needs to stop
+  for(const o of all){if(o===c)continue;
+    const gap=wrap(o.s-c.s);if(gap<-90||gap>reach)continue;if(o.d<-9.5)continue;
+    const closing=c.v-o.v,room=o.me?3.6-.8*a:2.85-.25*a,od=o.me?o.dv||0:o.dd||0,
+      soon=Math.max(0,Math.min(1,(gap-5)/Math.max(6,closing))),crazy=o.p&&(o.p.loose||o.p.stalled)||o.v<9;
+    // racing cars follow the bend of the line; a spinning or stopped one goes where it is already sliding
+    const at=crazy?o.d+od*soon*.5:Math.max(LOW,Math.min(HIGH,o.d+(o.me?od*soon*(1-.5*a):0)));
+    if(Math.abs(gap)<(o.me?7.5-a:6.6)||gap<0&&gap>-6.6-Math.max(0,-closing)*.6){ // alongside, or a nose about to be
+      if(Math.abs(o.d-c.d)>1.5||Math.abs(gap)<4.5){if(o.d<c.d)lo=Math.max(lo,at+room);else{hi=Math.min(hi,at-room);if(!starting)limit=Math.min(limit,PROFILE(c.s+c.v*.45)*c.skill*(SIDE+.02*a))}}} // the low car has the tighter corner: he lifts a little so he can hold his lane
+    if(gap<-6&&closing<-6&&gap/closing<4.5)coming=true;
+    if(gap>0){
+      const lat=Math.abs(at-c.d),keep=5.9+(1.6-.9*a)+Math.max(0,c.v)*.05+(o.me?1:0),clear=lat>(crazy?2.9:2.35);
+      if(!clear){ // in his way: never faster than he can still brake for
+        const free=gap-keep,safe=free>0?Math.sqrt(o.v*o.v+2*(crazy?4:4.5)*free):Math.max(0,o.v+free*1.2);limit=Math.min(limit,safe)}
+      const catchT=closing>.3?(gap-6)/closing:99;
+      if(!starting&&lat<room+.4&&(catchT<3.5+(crazy?1.5:0)||gap<11&&PROFILE(c.s+10)*c.skill>o.v+.4)&&gap<first){first=gap;block={o,at,room,crazy}}
+    }}
+  let want=line;
+  if(starting)want=c.lane;
+  else if(block){ // pick the side with room, and stay with that choice
+    const{o,at,room}=block,fit=k=>{const t=at+k*room;if(t<LOW-.1||t>HIGH+.1||t<lo-.3||t>hi+.3)return -9;
+      let score=2-Math.abs(t-c.d)*.35-Math.abs(t-line)*.12+(c.pick===k&&c.pickOf===o?1.5:0);
+      for(const q of all)if(q!==c&&q!==o){const g=wrap(q.s-o.s);if(g>-12&&g<16&&Math.abs(q.d-t)<2.3)score-=3}
+      return score},L=fit(-1),H_=fit(1);
+    if(Math.max(L,H_)>-1.5){c.pick=L>H_?-1:1;c.pickOf=o;want=at+c.pick*room}else{c.pickOf=null;want=c.d+(line-c.d)*.3}
+  }else c.pickOf=null;
+  if(coming&&!starting&&c.v<20&&!c.pickOf)want=c.d<-2?LOW:c.d>2.5?HIGH:c.d; // slow after a spin: stays out of the way until the others are by
+  if(lo>hi){want=(lo+hi)/2;limit=Math.min(limit,PROFILE(c.s+10)*c.skill*.88)} // no room for three: back out of it
+  else if(!starting)want=Math.max(lo,Math.min(hi,want));
+  // smooth hands: he moves over at a steady rate instead of yanking the wheel
+  const aim=want-line,now=c.d-line;
+  if(c.off===undefined||Math.abs(c.off-now)>2.5||c.p.loose)c.off=now;
+  const top=(1.6+Math.min(1.6,c.v*.05))*dt;c.off+=Math.max(-top,Math.min(top,aim-c.off));
+  if(starting)limit=Math.min(limit,36);
+  const off=c.off;
+  if(off<0)limit=Math.min(limit,PROFILE(c.s+c.v*.45)*c.skill*Math.sqrt(1+off/65)); // low on the track the corner is tighter
+  return{limit,goal:u=>starting?c.lane:lo>hi?want:Math.max(lo,Math.min(hi,lineD(u)+off))};
+}
 function traffic(dt){
   const at=locate(x,z),me={s:at.s,d:at.d,v:vel,dv:(()=>{const f=frame(at.s);return(Math.cos(h)*vel-Math.sin(h)*v)*f.nx+(-Math.sin(h)*vel-Math.cos(h)*v)*f.nz})(),me:true},all=started&&!inPit?[me,...live().filter(c=>!c.exit)]:live().filter(c=>!c.exit);
   if(caution.on||started&&session==='race'&&raceState!=='green'&&pace.m.visible&&pace.d>-8)all.push(pace);
@@ -1191,26 +1239,7 @@ function traffic(dt){
     if(started&&session==='race'&&raceState!=='green'){toRail(c);c.spinA*=1-3*dt;formation(c,dt);continue}
     if(!caution.on){
       if(!c.p)toPhysics(c);
-      // pick a groove: the racing line, or a car's width higher; go round anyone slower, never into anyone alongside
-      const high=ai.indexOf(c)%2===1;let hard=null,limit=99;
-      for(const o of all){if(o===c||o.me)continue;const gap=wrap(o.s-c.s),closing=Math.max(0,c.v-o.v);
-        if(gap>0&&gap<28+closing*2.5&&Math.abs(o.d-c.d)<2.4){hard=o.d<0?o.d+3.2:o.d-3.2;if(gap<24+closing*1.1)limit=Math.min(limit,Math.max(5,o.v+(gap-15)*.5))}}
-      let near=null;for(const o of all)if(o!==c&&!o.me&&Math.abs(wrap(o.s-c.s))<8&&Math.abs(o.d-c.d)<3.6&&(!near||Math.abs(wrap(o.s-c.s))<Math.abs(wrap(near.s-c.s))))near=o;
-      let goal=s=>lineD(s);if(hard!==null)goal=()=>hard;
-      if(near){limit=Math.min(limit,PROFILE(c.s+10)*c.skill*.93);const keep=near.d+(c.d>near.d?2.9:-2.9),g=goal;goal=s=>c.d>near.d?Math.max(keep,g(s)):Math.min(keep,g(s))}
-      // you: every driver gives you room, the careful ones earlier and wider than the pushy ones
-      if(all[0]===me&&me.d>-9){const a=c.aggr,gap=wrap(me.s-c.s),closing=c.v-me.v,room=3.7-.9*a,
-          soon=Math.max(0,Math.min(1.2,gap/Math.max(6,closing))),md=me.d+me.dv*soon*(1-.5*a), // where you are heading
-          lat=md-c.d,beside=Math.abs(gap)<6.5+2.5*(1-a),ahead=gap>0&&gap<34-12*a+Math.max(0,closing)*(3.4-1.4*a);
-        if(beside||ahead){ /* stays in force once clear, so nobody turns back across you */
-          let side=c.d>md?1:-1;
-          if(!beside){const fits=k=>md+k*room>-7.2&&md+k*room<5.4;if(!fits(side)&&fits(-side))side=-side}
-          const keep=md+side*room,g=goal,fits=keep>-7.2&&keep<5.4;
-          goal=s=>side>0?Math.max(keep,g(s)):Math.min(keep,g(s));
-          if(beside)limit=Math.min(limit,PROFILE(c.s+10)*c.skill*(.9+.05*a));
-          // not clear of you yet: slow to your speed rather than run into you
-          if(gap>-1&&(Math.abs(me.d-c.d)<2.6||!fits))limit=Math.min(limit,Math.max(!fits?0:gap>9?5:0,me.v+(gap-(11-5*a))*(.55+.35*a)));}}
-      if(started&&session==='race'&&c.tot<0){goal=()=>c.lane;limit=36} // no passing before the line
+      const{goal,limit}=racecraft(c,all,dt);
       aiCar(c,dt,goal,limit,true);continue}
     toRail(c);
     let goalV=30,goalD=0;
@@ -1666,7 +1695,8 @@ function carStep(dt,e){
   const M=1520,G=9.81,A=1.35,B=1.45,L=A+B,{gas,brake}=e;let{s,d}=locate(x,z);
   shiftT-=dt;
   rpm=Math.min(REDLINE,Math.max(IDLE,rpmAt(gear)));
-  if(!manual&&shiftT<=0){
+  if((!manual||!e.me)&&shiftT<=0){ // your manual setting is for your car only
+
     // behind the pace car it works up to 4th early and holds it, through the green until the revs come up
     const slow=e.slow;
     if(slow)rolling=true;else if(e.inPit||rpm>SHIFT_DOWN||Math.abs(vel)<10)rolling=false;
