@@ -21,11 +21,6 @@ jobs:
           sed 's/id="ver">v[0-9.]*/id="ver">v0.1.0/' ../index.html > "$RUNNER_TEMP/old.html"
           GAME="$RUNNER_TEMP/old.html" node build.js
       - run: node test.js
-        env:
-          AFTER_RACE: powershell -File ../.github/screen.ps1
-      - name: Print shots
-        if: always()
-        run: for f in shots/*.jpg; do echo "BEGIN $f"; base64 -w 200 "$f"; echo "END"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: windows/shots }
