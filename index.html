@@ -96,7 +96,7 @@ b{color:#ffd21f}
 @media(orientation:portrait){#stage.touch #rev{bottom:20%}}
 </style></head><body>
 <div id="stage" class="menu">
-<div id="ver">v0.17.3 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
+<div id="ver">v0.17.4 beta</div><div id="pos"></div><div id="split"></div><canvas id="rev" width="200" height="130"></canvas><canvas id="map" width="120" height="70"></canvas><div class="box" id="tires"></div>
 <div class="box" id="spot"></div>
 <div class="box" id="flag"></div><div class="box" id="pitbox"><div id="pitTime"></div><button id="pitT"></button> <button id="pitR"></button></div><div id="incident" role="status"></div><button id="skip"></button>
 <div id="msg"><div><strong>MEAN STREAK</strong><em>Street Stock Racing</em><br><span id="hint">Click anywhere to turn on sound</span></div>
@@ -150,6 +150,7 @@ b{color:#ffd21f}
 <div class="bar"><span>Brake</span><i><u id="calBr"></u></i><em id="calBrN"></em></div>
 <div id="calInfo"></div></div>
 <label>Touch steering<button id="tSteer">Wheel</button></label>
+<label>Camera to the right (touch wheel, sideways) <span id="seatNum"></span><input type="range" id="seat" min="0" max="28" step="1" aria-label="Camera position, original seat to 28 centimeters right"></label>
 <label>Touch throttle ramp (to full) <span id="rampNum"></span><input type="range" id="ramp" min="100" max="1500" step="100" aria-label="Touch throttle ramp time in milliseconds"></label>
 <h2>Controls</h2><label>Stick smoothing (controller) <span id="smoothNum"></span><input type="range" id="smooth" min="0" max="250" step="10" aria-label="Stick smoothing in milliseconds"></label>
 <label>Steering sensitivity (lower = slower and gentler near center) <span id="sensNum"></span><input type="range" id="sens" min="10" max="150" step="5"></label><label>Steering angle (wheel rotation, lock to lock) <span id="rotNum"></span><input type="range" id="rot" min="90" max="1080" step="10"></label><label>Stick dead zone (controller) <span id="deadNum"></span><input type="range" id="dead" min="0" max="40" step="5"></label><div>Select a box, then press the new key or button. Esc cancels.</div>
@@ -1280,7 +1281,7 @@ function v8Voice(dest){
   src.connect(sh);sh.connect(body);body.connect(bark);bark.connect(lp);lp.connect(dest);src.start(0,Math.random()*.5);
   return{src,lp};
 }
-const opt={auto:true,smooth:90,wheel:true,ramp:700,bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
+const opt={auto:true,smooth:90,wheel:true,ramp:700,seat:25,bias:52,biasV:2,offset:0,ratio:12,dead:10,sens:100,rot:360,scenery:true,from:'practice',mins:'3',laps:'10',sr:2.5,padOn:true,padId:'',limiter:false,touch:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),vol:{master:80,engines:80,tires:70,crowd:50,spotter:80,menu:60},res:'320',wobble:false,fps:true,manual:false};
 try{const s=JSON.parse(localStorage.getItem('sn-settings'));if(s){if(s.biasV!==2){delete s.bias;delete s.biasV} /* old 52-62 range */
   Object.assign(opt,s,{vol:Object.assign(opt.vol,s.vol)})}}catch(e){}
 if(!opt.cal||!opt.cal.steer)opt.cal=null;
@@ -1440,6 +1441,7 @@ function applySettings(){
   opt.bias=Number.isFinite(+opt.bias)?Math.max(50,Math.min(56,+opt.bias)):52;$('bias').value=opt.bias;$('biasNum').textContent=(+opt.bias).toFixed(1)+'% front';
   opt.offset=Math.max(-15,Math.min(15,Math.round(+opt.offset)||0));$('off').value=opt.offset;$('offNum').textContent=opt.offset?Math.abs(opt.offset)+'° '+(opt.offset>0?'right':'left'):'0°';for(const b of $('ratios').children||[])b.setAttribute&&b.setAttribute('aria-pressed',+b.dataset.ratio===opt.ratio);opt.rot=Math.max(90,Math.min(1080,+opt.rot||360));$('rot').value=opt.rot;$('rotNum').textContent=opt.rot+'°';opt.sens=Math.max(10,Math.min(150,+opt.sens||100));$('sens').value=opt.sens;$('sensNum').textContent=opt.sens+'%';opt.dead=Number.isFinite(+opt.dead)?Math.max(0,Math.min(40,+opt.dead)):10;$('dead').value=opt.dead;$('deadNum').textContent=opt.dead+'%';$('session').value=opt.from;$('mins').value=opt.mins;$('laps').value=opt.laps;scenery.visible=opt.scenery;$('scene').textContent=opt.scenery?'On':'Off';manual=opt.manual;$('limOpt').textContent=opt.limiter?'On':'Off';
   opt.smooth=Math.max(0,Math.min(250,Number.isFinite(+opt.smooth)?+opt.smooth:90));$('smooth').value=opt.smooth;$('smoothNum').textContent=opt.smooth+' ms';
+  opt.seat=Number.isFinite(+opt.seat)?Math.max(0,Math.min(28,Math.round(+opt.seat))):25;$('seat').value=opt.seat;$('seatNum').textContent=opt.seat?opt.seat+' cm':'Original';
   opt.ramp=Math.max(100,Math.min(1500,+opt.ramp||700));$('ramp').value=opt.ramp;$('rampNum').textContent=(opt.ramp/1000).toFixed(1)+' s';
   $('tSteer').textContent=opt.wheel?'Wheel':'Arrows';if($('pad').classList)$('pad').classList.toggle('wheel',!!opt.wheel);
   $('res').value=opt.res;$('wobble').textContent=opt.wobble?'On':'Off';$('touchBtn').textContent=opt.touch?'On':'Off';if($('stage').classList)$('stage').classList.toggle('touch',!!opt.touch);$('fpsBtn').textContent=opt.fps?'On':'Off';autoText();$('fps').style.display=opt.fps?'block':'none';$('shifting').textContent=manual?'Manual':'Automatic';$('trans').textContent='Shifting: '+(manual?'manual':'automatic');
@@ -1640,6 +1642,7 @@ $('twheel').onpointermove=e=>{if(e.pointerId===wheelTouch.id)wheelSet(Math.max(-
 $('twheel').onpointerup=$('twheel').onpointercancel=$('twheel').onlostpointercapture=e=>{if(e.pointerId===wheelTouch.id)wheelEnd()};
 $('tSteer').onclick=()=>{opt.wheel=!opt.wheel;wheelEnd();applySettings()};
 $('smooth').oninput=()=>{opt.smooth=+$('smooth').value;applySettings()};
+$('seat').oninput=()=>{opt.seat=+$('seat').value;applySettings()};
 $('ramp').oninput=()=>{opt.ramp=+$('ramp').value;applySettings()};
 // the gear buttons put the box in manual on first use, then shift
 for(const b of document.querySelectorAll('#pad button[data-shift]')){
@@ -1873,8 +1876,9 @@ function loop(now){
   spotter(dt);sw.rotation.x=-steer*lockAngle(); /* front angle x ratio */poseArms(-steer*lockAngle());tach(rpm);
   // head on a damped spring: thrown outward in turns, forward under braking
   for(const[k,t]of[['z',latF*.005],['x',-axF*.007]]){hv[k]+=((t-head[k])*90-hv[k]*12)*dt;head[k]+=hv[k]*dt}
-  // steering by touch on a sideways screen: the seat is 25 cm further right, which brings the wheel nearer the left thumb
-  const seatZ=opt.touch&&opt.wheel&&cam.aspect>1?-.15:-.4;
+  // steering by touch on a sideways screen: the seat can slide right (Settings), which brings the wheel nearer the left thumb.
+  // it stops at 28 cm: past that the thin windshield bar covers a car two lengths ahead
+  const seatZ=-.4+(opt.touch&&opt.wheel&&cam.aspect>1?opt.seat/100:0);
   if(camMode===0){car.updateMatrixWorld();car.localToWorld(cam.position.set(-.45+head.x,1.38,seatZ+head.z));
     cam.quaternion.copy(car.quaternion);cam.rotateY(-PI/2);cam.rotateX(-.07-head.x*.3);cam.rotateZ(-head.z*.4)}
   else if(camMode===1){cam.position.copy(car.position).addScaledVector(up,1.75).addScaledVector(fw,.1);cam.up.copy(up);cam.lookAt(goal.copy(cam.position).addScaledVector(fw,10).addScaledVector(up,-.8))}
